@@ -156,7 +156,7 @@ pip install -e "$HOME/src/lerobot-cyclo[dataset,diffusion,training]"
 # sim demos -> LeRobot v3 dataset (add --with_head to keep the head camera, --resize 240 240 for the 3-camera recipe)
 python data_collection/to_lerobot.py --src data_local/sim_demos/<set> --out data_local/lerobot/<name> \
   --task "pick up the lime green block with the left arm"
-# train: first edit dataset.root, dataset.repo_id and output_dir in the JSON; they hold the original machine's paths
+# train, from the repo root (dataset.root and output_dir in the JSON are repo-relative; set dataset.root to your dataset)
 lerobot-train --config_path data_collection/train_config_pick_cube_leftcam_heavyaug.json
 ```
 
@@ -172,8 +172,12 @@ lerobot-train --config_path data_collection/train_config_pick_cube_leftcam_heavy
 - Simulation scripts run inside the container with `/isaac-sim/python.sh`; data and plot scripts run on the host.
 - Every script's docstring has its usage line; `data_collection/README.md`, `data_collection/surroundings/README.md`
   and `scripts/scripts/README.md` explain the pipelines.
-- Some shell wrappers and training configs still contain the original machine's absolute paths (e.g.
-  `/mount/scratch4/prabhath/...`, `/home/asurite.ad.asu.edu/...`); replace them with yours.
+- No machine-specific paths: training configs use repo-relative `dataset.root` / `output_dir` (run `lerobot-train`
+  from the repo root), and the wrapper scripts find the repo from their own location.
+- Host-side training wrappers (`data_collection/dr_train/run_pipeline.sh`, `data_collection/state_noise/run_train.sh`)
+  need `export LEROBOT_ENV=<prefix of the LeRobot env>` (the folder holding `bin/lerobot-train`, e.g.
+  `~/miniconda3/envs/lerobot`). `dr_train/run_evals_rest.sh` copies checkpoints from a training box over ssh:
+  `REMOTE_HOST` (default `lab225`) and `REMOTE_REPO` (default `cyclo_lab`, relative to its home).
 - The robot always starts at the yaml start pose in `FFW_BG2.py` unless a script says otherwise.
 
 ## Changes to the upstream package (`source/cyclo_lab/`)

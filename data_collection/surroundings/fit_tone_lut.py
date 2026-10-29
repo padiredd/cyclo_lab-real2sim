@@ -32,7 +32,7 @@ def main():
     f_grid += np.arange(256) * 1e-6              # strictly increasing for the inversion
     lut = np.clip(np.round(np.interp(grid, f_grid, grid)), 0, 255).astype(int)
     Path(args.out).write_text(json.dumps({"lut": lut.tolist(), "response_t": t.tolist(), "response_f": f.tolist(),
-                                          "source": args.stats}, indent=1))
+                                          "source": str(Path(args.stats).resolve().relative_to(HERE.parents[1]))}, indent=1))
     print("photo value -> texture value:", {p: int(lut[p]) for p in (0, 16, 32, 64, 96, 128, 160, 192, 224, 255)})
     print(f"max renderable pixel value: {f[-1]:.0f}; wrote {args.out}")
 

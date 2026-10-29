@@ -43,8 +43,8 @@ def main():
     std = noise_std(stats)
     for tag, run in RUNS.items():
         cfg = copy.deepcopy(base)
-        cfg["dataset"]["root"] = str(DATASET)
-        cfg["output_dir"] = str(OUT_ROOT / run["name"])
+        cfg["dataset"]["root"] = str(DATASET.relative_to(REPO))   # repo-relative: train from the repo root
+        cfg["output_dir"] = str((OUT_ROOT / run["name"]).relative_to(REPO))
         cfg["job_name"] = run["name"].replace("-", "_")
         cfg["policy"]["state_noise_std"] = std
         cfg["policy"]["state_dropout_prob"] = DROPOUT_PROB if run["dropout"] else 0.0

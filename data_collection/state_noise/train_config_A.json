@@ -1,7 +1,7 @@
 {
     "dataset": {
         "repo_id": "local/pick-cube-lime-sim-250-board-3cam",
-        "root": "/mount/scratch4/prabhath/cyclo_lab/data_local/lerobot/pick-cube-lime-sim-250-board-3cam",
+        "root": "data_local/lerobot/pick-cube-lime-sim-250-board-3cam",
         "episodes": null,
         "image_transforms": {
             "enable": true,
@@ -219,7 +219,7 @@
         "state_dropout_dims": []
     },
     "reward_model": null,
-    "output_dir": "/mount/scratch4/prabhath/cyclo_lab/checkpoints_train/pick-cube-lime-sim-250-board-3cam-heavyaug-sn1deg-dp",
+    "output_dir": "checkpoints_train/pick-cube-lime-sim-250-board-3cam-heavyaug-sn1deg-dp",
     "job_name": "pick_cube_lime_sim_250_board_3cam_heavyaug_sn1deg_dp",
     "resume": false,
     "seed": 1000,

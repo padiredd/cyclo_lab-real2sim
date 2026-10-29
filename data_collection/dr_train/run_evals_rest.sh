@@ -5,7 +5,9 @@
 #   GPU 5: after B's evals -> lab225 wrist-only
 # lab225 final models are copied to checkpoints/<run>/pretrained_model first. Progress: dr_train/evals.log
 #   setsid nohup data_collection/dr_train/run_evals_rest.sh > /dev/null 2>&1 &
-cd /mount/scratch4/prabhath/cyclo_lab
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."   # repo root, wherever the repo is cloned
+REMOTE=${REMOTE_HOST:-lab225}          # training box (ssh host alias)
+RREPO=${REMOTE_REPO:-cyclo_lab}         # repo path on it, relative to its home directory
 LOG=data_collection/dr_train/evals.log
 R=rollouts/pick_cube
 say() { echo "$(date '+%F %T %Z') $*" >> $LOG; }
@@ -14,9 +16,9 @@ wait_for() { until "$@"; do sleep 30; done; }
 
 copy_lab225() {  # run name
   local n=$1 d=checkpoints/$1
-  wait_for ssh -o BatchMode=yes lab225 "grep -aq 'End of training' ~/cyclo_lab/checkpoints_train/$n.log && test -f ~/cyclo_lab/checkpoints_train/$n/checkpoints/100000/pretrained_model/model.safetensors"
+  wait_for ssh -o BatchMode=yes $REMOTE "grep -aq 'End of training' $RREPO/checkpoints_train/$n.log && test -f $RREPO/checkpoints_train/$n/checkpoints/100000/pretrained_model/model.safetensors"
   mkdir -p $d
-  scp -q -r lab225:cyclo_lab/checkpoints_train/$n/checkpoints/100000/pretrained_model $d/ && scp -q lab225:cyclo_lab/checkpoints_train/$n.log $d/train.log
+  scp -q -r $REMOTE:$RREPO/checkpoints_train/$n/checkpoints/100000/pretrained_model $d/ && scp -q $REMOTE:$RREPO/checkpoints_train/$n.log $d/train.log
   say "copied $n ($(du -sh $d/pretrained_model | cut -f1))"
 }
 

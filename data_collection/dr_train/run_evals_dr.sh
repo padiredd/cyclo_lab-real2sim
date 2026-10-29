@@ -5,7 +5,7 @@
 #   GPU 5: --dr_split heldout (7 textures the policy never saw)
 # Progress: dr_train/evals.log
 #   setsid nohup data_collection/dr_train/run_evals_dr.sh > /dev/null 2>&1 &
-cd /mount/scratch4/prabhath/cyclo_lab
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."   # repo root, wherever the repo is cloned
 LOG=data_collection/dr_train/evals.log
 CK=checkpoints_train/pick-cube-lime-sim-250-board-dr-3cam-dp/checkpoints/100000/pretrained_model
 say() { echo "$(date '+%F %T %Z') $*" >> $LOG; }

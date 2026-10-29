@@ -4,7 +4,7 @@ Normalises every frame's observation.state exactly like the MIN_MAX preprocessor
 DiffusionPolicy._augment_state on it, un-normalises and reports, per dim, the added noise in degrees and the
 fraction of samples dropped.
 
-    /mount/scratch4/prabhath/envs/lerobot-cyclo/bin/python data_collection/state_noise/check_augment.py B
+    $LEROBOT_ENV/bin/python data_collection/state_noise/check_augment.py B      (from the repo root)
 """
 import json
 import math

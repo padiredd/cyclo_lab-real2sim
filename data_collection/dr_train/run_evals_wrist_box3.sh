@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Wrist-only 250-board model on the inner +-3 cm box (centre 0.48, 0.19 = the training centre; x 0.45-0.51,
 # y 0.16-0.22), user's request after it got 22/50 on the full +-5 cm box. GPU 5, after its +-5 cm DDIM-10 run.
-cd /mount/scratch4/prabhath/cyclo_lab
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."   # repo root, wherever the repo is cloned
 LOG=data_collection/dr_train/evals.log
 R=rollouts/pick_cube
 say() { echo "$(date '+%F %T %Z') $*" >> $LOG; }

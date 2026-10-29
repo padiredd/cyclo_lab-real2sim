@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # State-noise runs A (GPU 4) and B (GPU 5): 50 episodes DDPM (with video) then DDIM-10 (no video), board scene,
 # block in the 10x10 cm training box, seed 0 (same block positions for every model). Log: rollouts/pick_cube/<name>.log
-cd /mount/scratch4/prabhath/cyclo_lab
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."   # repo root, wherever the repo is cloned
 C=checkpoints_train
 eval_pair() {  # gpu name checkpoint
   docker exec cyclo_lab bash -c "data_collection/run_rollout.sh $1 $2_ddpm50 --checkpoint $3 --episodes 50 --board --centre 0.48 0.19 --jitter 0.05"

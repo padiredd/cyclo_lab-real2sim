@@ -1,7 +1,7 @@
 {
     "dataset": {
         "repo_id": "local/pick-cube-lime-sim-250-board-3cam",
-        "root": "/home/asurite.ad.asu.edu/opatil3/cyclo_lab/data_local/lerobot/pick-cube-lime-sim-250-board-3cam",
+        "root": "data_local/lerobot/pick-cube-lime-sim-250-board-3cam",
         "episodes": null,
         "image_transforms": {
             "enable": true,
@@ -193,7 +193,7 @@
         "scheduler_warmup_steps": 500
     },
     "reward_model": null,
-    "output_dir": "/home/asurite.ad.asu.edu/opatil3/cyclo_lab/checkpoints_train/pick-cube-lime-sim-250-board-3cam-heavyaug-dp",
+    "output_dir": "checkpoints_train/pick-cube-lime-sim-250-board-3cam-heavyaug-dp",
     "job_name": "diffusion_pick_cube_250_board_3cam_heavyaug",
     "resume": false,
     "seed": 1000,

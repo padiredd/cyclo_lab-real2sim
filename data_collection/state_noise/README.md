@@ -35,7 +35,7 @@ fork, commit 240b4a0), 100k steps, batch 8, Adam lr 1e-4 betas (0.95, 0.999) wd 
   `configuration_diffusion.py` new fields `state_noise_std`, `state_dropout_prob`, `state_dropout_dims`;
   `modeling_diffusion.py` `_augment_state()` called from `forward()` in training.
 - `make_configs.py` writes `train_config_A.json` / `train_config_B.json` from the base config + dataset stats.
-- `run_train.sh <gpu> <A|B>` launches on the host with env `/mount/scratch4/prabhath/envs/lerobot-cyclo`
+- `run_train.sh <gpu> <A|B>` launches on the host with the LeRobot env in `$LEROBOT_ENV` (the patched fork's conda/venv prefix)
   (log `checkpoints_train/<name>.log`).
 - `check_augment.py` sanity check of the patch on real batches.
 

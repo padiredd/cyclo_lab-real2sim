@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Unattended: collect the 250-demo DR set on GPU 3 (container), convert it to LeRobot (3 cams stretched to 240x240),
-# then train the 3-cam diffusion policy on GPU 3 (host, lerobot-cyclo env). Each stage only runs if the one before
+# then train the 3-cam diffusion policy on GPU 3 (host, the env in $LEROBOT_ENV). Each stage only runs if the one before
 # succeeded. Progress in data_collection/dr_train/pipeline.log.
 #   setsid nohup data_collection/dr_train/run_pipeline.sh > /dev/null 2>&1 &
 set -uo pipefail
-cd /mount/scratch4/prabhath/cyclo_lab
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."   # repo root, wherever the repo is cloned
 GPU=3
 SET=pick_cube_lime_250_board_dr
 DS=data_local/lerobot/pick-cube-lime-sim-250-board-dr-3cam
 CFG=data_collection/dr_train/train_config_dr_3cam.json
-ENV=/mount/scratch4/prabhath/envs/lerobot-cyclo
+ENV=${LEROBOT_ENV:?"set LEROBOT_ENV to your LeRobot env (conda/venv prefix with bin/lerobot-train)"}
 LOG=data_collection/dr_train/pipeline.log
 OWNER=$(stat -c %u:%g data_collection/collect.py)
 say() { echo "$(date '+%F %T %Z') $*" >> $LOG; }
