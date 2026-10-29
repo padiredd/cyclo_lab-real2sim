@@ -3,10 +3,178 @@
 This repo is [ROBOTIS-GIT/cyclo_lab](https://github.com/ROBOTIS-GIT/cyclo_lab) (up to upstream commit `3fa9dba`) plus
 our real2sim2real work: a FFW BG2 tabletop scene matched to the real robot, tools to replay real demos and evaluate
 LeRobot diffusion policies in it, noise-space policy steering (DSRL, golden-ticket search), and a scripted sim
-data collector. The upstream README follows below, and its Docker setup applies here unchanged.
+data collector, with domain randomization for it. The upstream README follows below; for this repo use the
+setup steps in the next section.
 
 Only code is in this repo. Checkpoints, datasets, rollouts and videos (`checkpoints/`, `data_local/`, `rollouts/`)
 stay local; the scripts expect them at those repo-relative paths.
+
+## Setup from scratch (people and coding agents: follow in order)
+
+This reproduces the working setup: Isaac Sim 5.1.0 + Isaac Lab 2.3.0 in Docker for simulation, a host Python for
+data tools, and (optionally, on a training machine) LeRobot 0.6.1 for training. Run every command from the repo root
+unless it says otherwise.
+
+### 1. Host prerequisites
+
+- Ubuntu 22.04, an NVIDIA RTX GPU with a recent driver (`nvidia-smi` works)
+- Docker with the Compose v2 plugin, and the NVIDIA Container Toolkit (`docker run --rm --gpus all ubuntu nvidia-smi` works)
+- `git`, `git-lfs`, `ffmpeg`, `python3` with `venv`
+- ~60 GB free disk (the image is ~25 GB, plus Isaac caches and data)
+
+```bash
+sudo apt update && sudo apt install -y git git-lfs ffmpeg python3-venv
+git lfs install
+```
+
+### 2. Clone (with LFS files and submodules)
+
+The repo is private; you need read access (your GitHub account added to it, or a token).
+
+```bash
+git clone --recurse-submodules https://github.com/padiredd/cyclo_lab-real2sim.git cyclo_lab
+cd cyclo_lab
+git lfs pull                                   # USD scenes and robots are LFS files
+git submodule update --init --recursive        # only if you cloned without --recurse-submodules
+```
+
+Submodules (all public): `third_party/IsaacLab`, `third_party/cyclonedds`, `third_party/robotis_dds_python`,
+`third_party/ai_sapiens`. If `git lfs pull` reports missing objects, fetch them from upstream ROBOTIS:
+
+```bash
+git remote add upstream https://github.com/ROBOTIS-GIT/cyclo_lab.git
+git lfs fetch upstream --all && git lfs checkout
+```
+
+Check: `head -c 8 source/cyclo_lab/data/robots/FFW/FFW_BG2.usd` prints `PXR-USDC` (not `version https://git-lfs...`).
+
+### 3. Docker image and container
+
+```bash
+touch docker/.cyclo-lab-docker-history   # bind-mounted as the container's bash history; compose fails if it is missing
+./docker/container.sh build              # builds robotis/cyclo-lab:latest FROM nvcr.io/nvidia/isaac-sim:5.1.0 (30-60 min)
+./docker/container.sh start              # container "cyclo_lab", repo bind-mounted at /workspace/cyclo_lab
+```
+
+- Settings come from `docker/.env.base` (tracked; it accepts the Omniverse EULA with `ACCEPT_EULA=Y`).
+- If the base image pull is refused, log in to NGC: `docker login nvcr.io` (user `$oauthtoken`, password = your NGC API key).
+- The image already has Isaac Lab, CycloneDDS, `robotis_dds_python`, this package (`pip install -e source/cyclo_lab`)
+  and LeRobot 0.3.3 in `/root/lerobot_env` (upstream's; our scripts do not use it).
+
+One package was added by hand inside the container (the diffusion-policy loaders need it). Re-run this whenever the
+container is recreated (`container.sh clean`, `docker compose down`):
+
+```bash
+docker exec cyclo_lab /isaac-sim/python.sh -m pip install diffusers==0.35.2
+```
+
+Run simulation scripts with the container's Isaac Sim Python from the repo root:
+`docker exec cyclo_lab bash -c 'cd /workspace/cyclo_lab && /isaac-sim/python.sh <script> ...'`, or open a shell with
+`./docker/container.sh enter`. The first launch compiles shaders and can take several minutes.
+
+### 4. Host Python for the data tools
+
+Used for the real-recording extractors (`scripts/scripts/real_demos/extract_*.py`), the domain-randomization
+assets (`data_collection/surroundings/`), plots and Hugging Face downloads:
+
+```bash
+python3 -m venv ~/venvs/cyclo-host
+~/venvs/cyclo-host/bin/pip install numpy pillow pyarrow mcap mcap-ros2-support "huggingface_hub[cli]"
+```
+
+### 5. Data and checkpoints (all public on Hugging Face; no login needed)
+
+```bash
+HF=~/venvs/cyclo-host/bin/hf
+# real recordings (ROBOTIS MCAP layout: <ep>/<ep>_0.mcap, <ep>/videos/<ep>_0/cam_*.mp4, <ep>/camera_info/)
+for d in pick-blue-cylinder-left-arm pick-blue-cylinder-left-armx2 pick-blue-cylinder-right-arm \
+         pick-blue-cylinder-right-armx2 blue-cylinder-handover put-blocks-in-bowl; do
+  $HF download omkarpatil/$d --repo-type dataset --local-dir data_local/$d
+done
+# real-data diffusion policies (rod pick) and the sim-trained pick-cube policy
+for m in pick-blue-cylinder-left-arm-aug-dp-wrist-diffusion pick-blue-cylinder-right-arm-aug-dp-wrist-diffusion \
+         blue-cylinder-handover-aug-dp-wrist-diffusion; do
+  $HF download omkarpatil/$m --local-dir checkpoints/$m
+done
+$HF download padiredd/pick-cube-lime-sim-100-leftcam-heavyaug-dp \
+  --local-dir checkpoints/pick-cube-lime-sim-100-leftcam-heavyaug-dp/pretrained_model
+```
+
+Joint states from the recordings (host venv), e.g. for the left-arm rod demos:
+
+```bash
+PY=~/venvs/cyclo-host/bin/python
+$PY scripts/scripts/real_demos/extract_joint_states.py data_local/pick-blue-cylinder-left-arm
+$PY data_collection/analysis/convert_joint_states_npz.py \
+  data_local/pick-blue-cylinder-left-arm data_local/real_demos/pick_blue_cylinder_left_arm_15fps.npz
+```
+
+Assets for domain randomization (`collect.py --dr`, see `data_collection/surroundings/README.md`):
+
+```bash
+$PY data_collection/surroundings/fetch_textures.py           # 82 CC0 textures from ambientCG -> data_local/textures/ambientcg
+$PY data_collection/surroundings/extract_backgrounds.py \
+  --session right_armx2=data_local/pick-blue-cylinder-right-armx2 --session left_arm=data_local/pick-blue-cylinder-left-arm \
+  --session right_arm=data_local/pick-blue-cylinder-right-arm --session handover=data_local/blue-cylinder-handover
+$PY data_collection/surroundings/bake_backdrops.py --lut data_collection/surroundings/tone_lut.json
+```
+
+(`head_camera.json` and `tone_lut.json` in `data_collection/surroundings/` are tracked; re-make them with
+`probe_head_pose.py` / `preview_backdrop.py` + `fit_tone_lut.py` only if the camera or the renderer changes.)
+
+### 6. Smoke tests (inside the container; first argument = GPU index)
+
+Isaac Sim hangs on exit, so use the wrappers: they run the script in the background, log it, and kill Isaac Sim when
+the script prints its done line.
+
+```bash
+# scene probe: prints the left wrist camera pose and "[PROBE] done"
+docker exec cyclo_lab bash -c 'data_collection/analysis/run_probe.sh 0 data_collection/analysis/probe_start_camera.py smoke_probe'
+# scripted pick-cube demos with the far-edge board -> data_local/sim_demos/smoke/
+docker exec cyclo_lab bash -c 'data_collection/run_collect.sh 0 smoke --episodes 4 --num_envs 4 --max_batches 1 --board'
+# the same with domain randomization and the wider block area (needs the step-5 assets)
+docker exec cyclo_lab bash -c 'data_collection/run_collect.sh 0 smoke_dr --episodes 4 --num_envs 4 --max_batches 1 --board --dr --area 0.36 0.56 0.06 0.42'
+# rollout of the sim-trained pick-cube policy -> rollouts/pick_cube/smoke_rollout/summary.json
+docker exec cyclo_lab bash -c 'data_collection/run_rollout.sh 0 smoke_rollout --checkpoint checkpoints/pick-cube-lime-sim-100-leftcam-heavyaug-dp/pretrained_model --episodes 4 --num_envs 4'
+```
+
+Files the container writes are owned by root; give them back with
+`docker exec cyclo_lab chown -R $(id -u):$(id -g) /workspace/cyclo_lab/data_local /workspace/cyclo_lab/rollouts`.
+Videos (host, ffmpeg): `data_collection/make_preview.sh data_local/sim_demos/smoke smoke 0 1 2 3`, or a labelled grid
+with `$PY data_collection/analysis/make_dr_video.py data_local/sim_demos/smoke_dr`.
+
+### 7. Training (optional, on a machine with a GPU and conda)
+
+We train with ROBOTIS's LeRobot fork (LeRobot 0.6.1, Python 3.12), outside Docker:
+
+```bash
+conda create -n lerobot python=3.12 -y && conda activate lerobot
+conda install -c conda-forge ffmpeg -y
+git clone https://github.com/ROBOTIS-GIT/lerobot-cyclo.git ~/src/lerobot-cyclo
+git -C ~/src/lerobot-cyclo checkout 240b4a0
+pip install -e "$HOME/src/lerobot-cyclo[dataset,diffusion,training]"
+# sim demos -> LeRobot v3 dataset (add --with_head to keep the head camera, --resize 240 240 for the 3-camera recipe)
+python data_collection/to_lerobot.py --src data_local/sim_demos/<set> --out data_local/lerobot/<name> \
+  --task "pick up the lime green block with the left arm"
+# train: first edit dataset.root, dataset.repo_id and output_dir in the JSON; they hold the original machine's paths
+lerobot-train --config_path data_collection/train_config_pick_cube_leftcam_heavyaug.json
+```
+
+- The state-noise / state-dropout runs (`data_collection/state_noise/`) need the fork patched:
+  `git -C ~/src/lerobot-cyclo apply $PWD/data_collection/state_noise/fork.patch` (see that folder's README).
+- Real ROBOTIS recordings -> LeRobot: the converter is in
+  [ROBOTIS-GIT/cyclo_intelligence](https://github.com/ROBOTIS-GIT/cyclo_intelligence)
+  (`convert_rosbag_to_lerobot.py --version v3.0 --fps 15 --robot-config <yaml>`).
+
+### Conventions the scripts assume
+
+- Repo-relative paths: `checkpoints/`, `data_local/`, `rollouts/` (not in git; created as needed).
+- Simulation scripts run inside the container with `/isaac-sim/python.sh`; data and plot scripts run on the host.
+- Every script's docstring has its usage line; `data_collection/README.md`, `data_collection/surroundings/README.md`
+  and `scripts/scripts/README.md` explain the pipelines.
+- Some shell wrappers and training configs still contain the original machine's absolute paths (e.g.
+  `/mount/scratch4/prabhath/...`, `/home/asurite.ad.asu.edu/...`); replace them with yours.
+- The robot always starts at the yaml start pose in `FFW_BG2.py` unless a script says otherwise.
 
 ## Changes to the upstream package (`source/cyclo_lab/`)
 
@@ -41,7 +209,9 @@ each script's docstring has its usage line. See [`scripts/scripts/README.md`](sc
 **`data_collection/`**: scripted pick-cube demos in the BG2 scene, matched to the real `put-blocks-in-bowl`
 recordings: an IK arm solver checked against real demos, a grasp planner that samples from the real grasp
 distribution, an episode recorder, a LeRobot v3 converter, a policy rollout script, and the training config for
-the left-wrist-camera diffusion policy. Push-cube and far-edge foam board design probes are in `analysis/`. See
+the left-wrist-camera diffusion policy, and domain randomization of the scene (`--dr`: real-lab or textured
+surroundings, table look, lights; `--area`: wider block placement; see `data_collection/surroundings/README.md`).
+Push-cube and far-edge foam board design probes are in `analysis/`. See
 [`data_collection/README.md`](data_collection/README.md) and
 [`data_collection/REAL_DATA_FINDINGS.md`](data_collection/REAL_DATA_FINDINGS.md).
 

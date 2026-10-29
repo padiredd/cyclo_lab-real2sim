@@ -9,6 +9,8 @@ Grasp pose (per env, from the cube's simulated pose):
 Phases: REACH (start -> pre-grasp point, pregrasp_dist back along a, orientation blends in), APPROACH (-> grasp point),
 CLOSE (gripper closes), HOLD, LIFT (straight up lift_height), FINAL (hold), DONE. Positions follow a smooth
 ease-in/ease-out curve over each phase's duration; a motion phase waits (up to extra_s) until the hand has converged.
+With a TrajectoryRandConfig, plan() also draws per env: phase durations, a pause before the fingers close, the pre-grasp
+distance, the lift height and a bend in the reach path (traj_info(i) describes them).
 Import only after the Isaac Sim app is launched.
 """
 import math
@@ -18,7 +20,7 @@ import torch
 import isaaclab.utils.math as mu
 
 from arm_ik import ArmIK, PAD_REACH
-from collect_config import GraspConfig
+from collect_config import GraspConfig, TrajectoryRandConfig
 
 PHASES = ("reach", "approach", "close", "hold", "lift", "final", "done")
 REACH, APPROACH, CLOSE, HOLD, LIFT, FINAL, DONE = range(7)
@@ -45,10 +47,17 @@ def quat_slerp(q0, q1, s):
 
 
 class GraspPlanner:
-    def __init__(self, ik: ArmIK, cfg: GraspConfig, fps: int, device, generator=None):
-        self.ik, self.cfg, self.device, self.gen = ik, cfg, device, generator
+    def __init__(self, ik: ArmIK, cfg: GraspConfig, fps: int, device, generator=None,
+                 rand: TrajectoryRandConfig | None = None):
+        self.ik, self.cfg, self.device, self.gen, self.rand, self.fps = ik, cfg, device, generator, rand, fps
         n = self.n = ik.n
-        self.durations = torch.tensor([max(round(d * fps), 1) for d in cfg.durations_s] + [1], device=device)
+        self.base_durations = torch.tensor([cfg.durations_s[i] * fps for i in range(len(cfg.durations_s))] + [1.0],
+                                           device=device)
+        self.durations = self.base_durations.round().clamp(min=1).long().expand(n, -1).clone()   # (N, phases) ticks
+        self.close_delay = torch.zeros(n, dtype=torch.long, device=device)   # ticks in CLOSE before the fingers close
+        self.via = torch.zeros(n, 3, device=device)                          # mid-reach path offset (m)
+        self.pregrasp_dist = torch.full((n,), cfg.pregrasp_dist, device=device)
+        self.lift_height = torch.full((n,), cfg.lift_height, device=device)
         self.extra = round(cfg.extra_s * fps)
         self.ang_tol = math.radians(cfg.ang_tol_deg)
         self.phase = torch.full((n,), DONE, dtype=torch.long, device=device)
@@ -66,6 +75,8 @@ class GraspPlanner:
         table_top_w (N,): table height in world coordinates, for the pad clearance rule (None = no rule)."""
         n, cfg, dev = self.n, self.cfg, self.device
         u = torch.rand(n, 2, device=dev, generator=self.gen)
+        if self.rand is not None:
+            self._sample_variation()
         self.tilt_deg = cfg.tilt_deg[0] + u[:, 0] * (cfg.tilt_deg[1] - cfg.tilt_deg[0])
         self.azimuth_deg = cfg.azimuth_deg[0] + u[:, 1] * (cfg.azimuth_deg[1] - cfg.azimuth_deg[0])
         tilt, az = torch.deg2rad(self.tilt_deg), torch.deg2rad(self.azimuth_deg)
@@ -88,25 +99,51 @@ class GraspPlanner:
             min_tip_z = table_top_w + cfg.table_clearance + pad_drop
             tip[:, 2] = torch.maximum(tip[:, 2], min_tip_z)
         grasp = tip - PAD_REACH * a
-        self.goal_pos[:, REACH] = grasp - cfg.pregrasp_dist * a
+        self.goal_pos[:, REACH] = grasp - self.pregrasp_dist[:, None] * a
         self.goal_pos[:, APPROACH] = grasp
         self.goal_pos[:, CLOSE] = grasp
         self.goal_pos[:, HOLD] = grasp
-        self.goal_pos[:, LIFT] = grasp + up * cfg.lift_height
+        self.goal_pos[:, LIFT] = grasp + up * self.lift_height[:, None]
         self.goal_pos[:, FINAL] = self.goal_pos[:, LIFT]
         self.goal_pos[:, DONE] = self.goal_pos[:, LIFT]
         self.phase[:] = REACH
         self.t[:] = 0
         self.start_pos, self.start_quat = (x.clone() for x in self.ik.tcp_pose_w())
 
+    def _sample_variation(self):
+        """Per-env timing and path variation (TrajectoryRandConfig)."""
+        r, n, dev = self.rand, self.n, self.device
+        u = torch.rand(n, len(PHASES) + 7, device=dev, generator=self.gen)
+        k = len(PHASES)
+        scale = r.duration_scale[0] + u[:, :k] * (r.duration_scale[1] - r.duration_scale[0])
+        scale[:, DONE] = 1.0
+        self.durations = (self.base_durations * scale).round().clamp(min=1).long()
+        self.close_delay = (self.fps * (r.close_delay_s[0] + u[:, k] * (r.close_delay_s[1] - r.close_delay_s[0]))).round().long()
+        self.durations[:, CLOSE] += self.close_delay
+        self.pregrasp_dist = r.pregrasp_dist[0] + u[:, k + 1] * (r.pregrasp_dist[1] - r.pregrasp_dist[0])
+        self.lift_height = r.lift_height[0] + u[:, k + 2] * (r.lift_height[1] - r.lift_height[0])
+        self.via = torch.stack([(2 * u[:, k + 3] - 1) * r.via_xy, (2 * u[:, k + 4] - 1) * r.via_xy,
+                                r.via_z[0] + u[:, k + 5] * (r.via_z[1] - r.via_z[0])], -1)
+
+    def traj_info(self, i):
+        """What this env's grasp looked like (for meta.json)."""
+        return {"durations_s": [round(float(d) / self.fps, 3) for d in self.durations[i, :DONE]],
+                "close_delay_s": round(float(self.close_delay[i]) / self.fps, 3),
+                "pregrasp_dist": round(float(self.pregrasp_dist[i]), 4), "lift_height": round(float(self.lift_height[i]), 4),
+                "reach_via": [round(float(v), 4) for v in self.via[i]]}
+
     # ------------------------------------------------------------------ per tick
     def targets(self):
         """TCP position (N, 3), orientation (N, 4) and gripper command (N,) to track this tick."""
-        s = smoothstep(self.t.float() / self.durations[self.phase].float())
-        goal = self.goal_pos[torch.arange(self.n, device=self.device), self.phase]
+        rows = torch.arange(self.n, device=self.device)
+        s = smoothstep(self.t.float() / self.durations[rows, self.phase].float())
+        goal = self.goal_pos[rows, self.phase]
         pos = self.start_pos + s[:, None] * (goal - self.start_pos)
+        # the reach bends through via: sin(pi s) is 0 at both ends, 1 halfway
+        pos = pos + ((self.phase == REACH).float() * torch.sin(math.pi * s))[:, None] * self.via
         quat = quat_slerp(self.start_quat, self.goal_quat, s)
-        gripper = torch.where(self.phase >= CLOSE, torch.full((self.n,), self.cfg.gripper_close, device=self.device),
+        closing = (self.phase > CLOSE) | ((self.phase == CLOSE) & (self.t >= self.close_delay))
+        gripper = torch.where(closing, torch.full((self.n,), self.cfg.gripper_close, device=self.device),
                               torch.full((self.n,), self.cfg.gripper_open, device=self.device))
         return pos, quat, gripper
 
@@ -116,7 +153,7 @@ class GraspPlanner:
         pos, quat = self.ik.tcp_pose_w()
         goal = self.goal_pos[torch.arange(self.n, device=self.device), self.phase]
         converged = ((pos - goal).norm(dim=-1) < self.cfg.pos_tol) & (mu.quat_error_magnitude(quat, self.goal_quat) < self.ang_tol)
-        dur = self.durations[self.phase]
+        dur = self.durations[torch.arange(self.n, device=self.device), self.phase]
         motion = torch.zeros_like(converged)
         for p in MOTION_PHASES:
             motion |= self.phase == p

@@ -93,6 +93,11 @@ for _y0, _y1 in ((-0.5, 0.5), (-2, 2)):
 for _x in [1.18 + 0.01 * i for i in range(17)]:        # top height across the rounded far edge (|y| < 0.5)
     _zs = [v[2] for v in _top if abs(v[0] - _x) < 0.005 and abs(v[1]) < 0.5]
     print(f"[PROBE] far-edge profile x {_x:.2f}: z max {max(_zs):.4f}" if _zs else f"[PROBE] x {_x:.2f}: no vertices")
+for _sgn in (1, -1):                                  # fine side-edge profile where the tape patches sit
+    for _y in [0.90 + 0.005 * i for i in range(40)]:
+        _zs = [v[2] for v in _top if abs(v[1] - _sgn * _y) < 0.004 and abs(v[0] - 0.875) < 0.03]
+        print(f"[PROBE] patch-edge profile y {_sgn * _y:+.3f}: z max {max(_zs):.4f} n {len(_zs)}" if _zs
+              else f"[PROBE] patch-edge y {_sgn * _y:+.3f}: none")
 for _y in [0.90 + 0.02 * i for i in range(14)]:        # same across the side edge (x in 0.5..1.0)
     _zs = [v[2] for v in _top if abs(abs(v[1]) - _y) < 0.01 and 0.5 < v[0] < 1.0]
     print(f"[PROBE] side-edge profile |y| {_y:.2f}: z max {max(_zs):.4f}" if _zs else f"[PROBE] |y| {_y:.2f}: no vertices")

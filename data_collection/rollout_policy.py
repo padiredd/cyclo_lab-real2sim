@@ -7,6 +7,8 @@ time-out after --max_steps ticks. The block is placed like the training data (sa
 +- jitter, +- yaw jitter, reach-checked); every episode gets a fresh position and fresh noise.
 State dims whose training range is below --pin_below (right arm, head, lift, odometry: the constant dims of the
 scripted demos) are pinned to their training midpoint, like the rod evals pin the lift/odometry dims.
+Cameras: whichever the checkpoint was trained on (wrist only, or head + wrists); a view whose training shape differs from
+the render (3-cam policies: every view 240 x 240) is stretched like to_lerobot.py --resize (cv2 INTER_AREA).
 
 Output: <out_root>/<name>/episode_XX/{cam_left_head.mp4, cam_left_wrist.mp4, meta.json} + summary.json.
 
@@ -15,6 +17,7 @@ Usage (inside the container, from the repo root; or data_collection/run_rollout.
         --checkpoint checkpoints/pick-cube-lime-sim-100-leftcam-heavyaug-dp/pretrained_model --name leftcam_50 --episodes 50
 """
 import argparse
+import copy
 import dataclasses
 import json
 import os
@@ -27,7 +30,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "scripts", "scripts", "lib"))
 
 from isaaclab.app import AppLauncher
 
-from collect_config import BoardConfig, CollectConfig
+from collect_config import (BoardConfig, CameraRandConfig, CollectConfig, CubeRandConfig, LightRandConfig,
+                            SurroundingsConfig, TableRandConfig)
 
 parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
 parser.add_argument("--checkpoint", required=True, help="LeRobot pretrained_model directory.")
@@ -44,6 +48,12 @@ parser.add_argument("--centre", type=float, nargs=2, help="Override the block ce
 parser.add_argument("--jitter", type=float, help="Override the +- position jitter (m).")
 parser.add_argument("--no_video", action="store_true")
 parser.add_argument("--board", action="store_true", help="Add the foam board on the table's far edge (BoardConfig).")
+parser.add_argument("--area", type=float, nargs=4, metavar=("X0", "X1", "Y0", "Y1"),
+                    help="Place the block uniformly over this rectangle (m, env frame) instead of centre +- jitter.")
+parser.add_argument("--dr", action="store_true",
+                    help="Domain randomization: backdrop, table look, lights, cameras, block look (collect.py --dr minus the trajectory).")
+parser.add_argument("--dr_split", choices=("train", "heldout", "all"), default="train",
+                    help="Library textures for --dr: the training ones, or the held-out ones the policy never saw.")
 parser.add_argument("--out_root", default="rollouts/pick_cube")
 AppLauncher.add_app_launcher_args(parser)
 args = parser.parse_args()
@@ -52,6 +62,7 @@ args.headless = True
 app_launcher = AppLauncher(args)
 simulation_app = app_launcher.app
 
+import cv2
 import imageio.v3 as iio
 import numpy as np
 import torch
@@ -63,7 +74,22 @@ from scene import PickCubeScene
 
 WRIST_KEY = {"observation.images.rgb.cam_left_wrist": "cam_left_wrist",
              "observation.images.rgb.cam_right_wrist": "cam_right_wrist"}
+HEAD_KEY = "observation.images.rgb.cam_left_head"
 LIFT_THRESH, LIFT_TICKS = 0.05, 15  # the rod evals' "picked" rule
+
+
+def policy_images(scene, sampler, ids):
+    """{camera key: (B, H, W, 3) uint8} for the checkpoint's cameras, in its training image shape."""
+    feats = sampler.cfg.image_features
+    imgs = {k: v[ids] for k, v in scene.wrist_images().items() if k in feats}
+    if HEAD_KEY in feats:
+        imgs[HEAD_KEY] = scene.head_image()[ids]
+    for k, img in imgs.items():
+        h, w = feats[k].shape[1:]
+        if tuple(img.shape[1:3]) != (h, w):   # stretch the full view, as the converter did
+            a = img.cpu().numpy()
+            imgs[k] = torch.from_numpy(np.stack([cv2.resize(x, (w, h), interpolation=cv2.INTER_AREA) for x in a])).to(img.device)
+    return imgs
 
 
 def pinned_dims(sampler, below):
@@ -91,9 +117,9 @@ def run_batch(scene, sampler, cfg, pins, gen, side, record):
         need = ~done & (qpos >= n_act)
         if need.any():
             ids = need.nonzero().squeeze(-1)
-            wrist = scene.wrist_images()
+            imgs = policy_images(scene, sampler, ids)
             state = normalize_state(scene.state22()[ids], sampler.pre, pinned=pins)
-            ims = [sampler.normalize_image(k, wrist[k][ids]) for k in sampler.cfg.image_features]
+            ims = [sampler.normalize_image(k, imgs[k]) for k in sampler.cfg.image_features]
             cond = sampler.encode(sampler.make_batch(state, ims))
             x_t = torch.randn(len(ids), *sampler.noise_shape, device=dev, generator=gen)
             queue[ids] = sampler.sample(cond, x_t)
@@ -128,10 +154,16 @@ def run_batch(scene, sampler, cfg, pins, gen, side, record):
 
 def main():
     cfg = CollectConfig(arm="l")
-    cfg.scene.head_camera = not args.no_video
     if args.centre: cfg.sampling.centre = tuple(args.centre)
     if args.jitter is not None: cfg.sampling.jitter = args.jitter
     if args.board: cfg.scene.board = BoardConfig()
+    if args.area: cfg.sampling.area = tuple(args.area)
+    if args.dr:
+        cfg.scene.surroundings = SurroundingsConfig(texture_split=args.dr_split)
+        cfg.scene.table_rand = TableRandConfig(texture_split=args.dr_split)
+        cfg.scene.light_rand = LightRandConfig()
+        cfg.scene.camera_rand = CameraRandConfig()
+        cfg.scene.cube_rand = CubeRandConfig()
     out_dir = os.path.join(args.out_root, args.name)
     os.makedirs(out_dir, exist_ok=True)
     device = "cuda:0"
@@ -139,6 +171,7 @@ def main():
     gen = torch.Generator(device=device).manual_seed(args.seed)
     sampler = DDIMSampler(args.checkpoint, num_steps=args.ddim_steps, device=device, ddpm=args.sampler == "ddpm")
     pins = pinned_dims(sampler, args.pin_below)
+    cfg.scene.head_camera = HEAD_KEY in sampler.cfg.image_features or not args.no_video
     n_env = min(args.num_envs, args.episodes)
     scene = PickCubeScene(n_env, device, cfg.cube, cfg.scene)
     n, side = scene.num_envs, cfg.arm
@@ -151,7 +184,7 @@ def main():
         while ep_id < args.episodes:
             n_batches += 1
             cube_xy_yaw = sample_cube_poses(n, scene, cfg, side, gen, device)
-            cube_pos, _ = scene.reset(cube_xy_yaw)
+            cube_pos, _ = scene.reset(cube_xy_yaw, gen)
             if n_batches == 1:  # renderer ghost of the block at its spawn position fades slowest after startup
                 for _ in range(3 * cfg.scene.settle_ticks):
                     scene.step()
@@ -163,7 +196,8 @@ def main():
                 meta = {"episode": ep_id, "picked": bool(picked[i]), "steps": int(steps[i]), "chunks": int(chunks[i]),
                         "max_lift_m": round(float(max_lift[i]), 4), "cube_init_xy_yaw": cube_xy_yaw[i].tolist(),
                         "cube_settled_pos": (cube_pos[i] - scene.origins[i]).tolist(),
-                        "cube_final_pos": final_pos[i].tolist(), "gripper_l_joint1_end": float(scene.gripper_joint1("l")[i])}
+                        "cube_final_pos": final_pos[i].tolist(), "gripper_l_joint1_end": float(scene.gripper_joint1("l")[i]),
+                        "dr": copy.deepcopy(scene.dr_info[i])}
                 ep_dir = os.path.join(out_dir, f"episode_{ep_id:02d}")
                 os.makedirs(ep_dir, exist_ok=True)
                 if not args.no_video:

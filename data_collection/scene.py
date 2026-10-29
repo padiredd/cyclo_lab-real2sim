@@ -54,8 +54,9 @@ def cube_cfg(cube: CubeConfig) -> RigidObjectCfg:
 
 def board_cfgs(board: BoardConfig) -> dict:
     """The far-edge foam board as static cuboids: the board itself (with collision, so a block cannot pass through it)
-    and visual-only tape strips on its robot-facing face: white side borders, and a bottom border plus a strip lying on
-    the table along the bottom edge in bottom_tape_color (the top edge has no strip: face colour to the top). The board pivots about its bottom edge by lean_deg, top away from the robot."""
+    and visual-only tape: a border along the bottom of its robot-facing face, a white strip lying on the table along its
+    bottom edge, and two small white patches folded over the table's left and right edges in front of it, as in the real head
+    camera. The board pivots about its bottom edge by lean_deg, top away from the robot."""
     th = math.radians(board.lean_deg)
     rot = (math.cos(th / 2), 0.0, math.sin(th / 2), 0.0)   # about +y: the board's up axis tilts toward +x
     h, t, L, w = board.height, board.thickness, board.length, board.tape_width
@@ -76,11 +77,22 @@ def board_cfgs(board: BoardConfig) -> dict:
     cfgs = {}
     cfgs["board"] = cuboid((t, L, h), board.face_color, *world(0.0, h / 2), collide=True)
     tape_dx = -(t / 2 + 0.001)                             # 2 mm tape layer on the robot-facing face
-    cfgs[f"board_tape_{len(cfgs)}"] = cuboid((0.002, L, w), board.bottom_tape_color, *world(tape_dx, w / 2))  # bottom
-    for y in (L / 2 - w / 2, -(L / 2 - w / 2)):            # side borders
-        cfgs[f"board_tape_{len(cfgs)}"] = cuboid((0.002, w, h), board.tape_color, *world(tape_dx, h / 2), y=y)
-    cfgs[f"board_tape_{len(cfgs)}"] = cuboid((w, L, 0.002), board.bottom_tape_color, board.edge_x - t - w / 2, z0 + 0.001,
-                                             r=(1.0, 0.0, 0.0, 0.0))   # flat on the table, holding the bottom edge
+    cfgs[f"board_tape_{len(cfgs)}"] = cuboid((0.002, L, w), board.bottom_tape_color, *world(tape_dx, w / 2))
+    flat, zt = (1.0, 0.0, 0.0, 0.0), z0 + 0.003           # tape on the table: 3 mm thick, clear of the cloth mesh
+    wt = board.table_tape_width
+    cfgs[f"board_tape_{len(cfgs)}"] = cuboid((wt, L, 0.003), board.table_tape_color, board.edge_x - t - wt / 2, zt, r=flat)
+    px, lift = board.edge_x - t - board.patch_gap, 0.0025   # patch x; tape centre 2.5 mm off the cloth surface
+    for sgn in (1, -1):                                    # left (+y) and right (-y) table edges
+        pts = [(sgn * y, z) for y, z in board.patch_profile]
+        for (y0, za), (y1, zb) in zip(pts[:-1], pts[1:]):  # one flat tape segment per profile step, folding over
+            phi = math.atan2(zb - za, y1 - y0)
+            if math.cos(phi) < 0:                          # same line, but keep the segment's normal pointing up
+                phi -= math.pi
+            seg = math.hypot(y1 - y0, zb - za) + 0.003     # overlap the neighbours so the bends have no gaps
+            ny, nz = -math.sin(phi), math.cos(phi)
+            cfgs[f"board_tape_{len(cfgs)}"] = cuboid(
+                (board.patch_width, seg, 0.002), board.table_tape_color, px, (za + zb) / 2 + lift * nz,
+                y=(y0 + y1) / 2 + lift * ny, r=(math.cos(phi / 2), math.sin(phi / 2), 0.0, 0.0))
     return cfgs
 
 
@@ -119,13 +131,56 @@ class PickCubeScene:
         self.targets = r.data.default_joint_pos.clone()   # the full joint-target vector sent every tick
         self.cube_z0 = torch.zeros(self.num_envs, device=self.device)
         self.table_top_z = None
+        # domain randomization (each None = nominal): backdrop, table look, lights, cameras, block look; dr_info[i] describes
+        # env i's episode
+        paths = self.unwrapped.scene.env_prim_paths
+        self.randomizers = {}
+        if scene.surroundings is not None:
+            sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "surroundings"))
+            from backdrop import Backdrop
+            self.randomizers["backdrop"] = Backdrop(paths, scene.surroundings, self.device)
+        if scene.table_rand is not None or scene.light_rand is not None:
+            from scene_rand import LightRandomizer, TableRandomizer
+            if scene.table_rand is not None:
+                self.randomizers["table"] = TableRandomizer(paths, self.origins, scene.table_rand, self.device)
+            if scene.light_rand is not None:
+                self.randomizers["lights"] = LightRandomizer(paths, scene.light_rand, self.device)
+        if scene.camera_rand is not None:
+            from scene_rand import CameraRandomizer
+            cams = {c["name"]: (c["prim_path"], "wrist") for c in WRIST_CAMERAS.values()}
+            if scene.head_camera:
+                cams[HEAD_CAMERA["name"]] = (HEAD_CAMERA["prim_path"], "head")
+            self.randomizers["cameras"] = CameraRandomizer(paths, cams, scene.camera_rand, self.device)
+        if scene.cube_rand is not None:
+            from scene_rand import CubeLookRandomizer
+            self.randomizers["cube"] = CubeLookRandomizer(paths, cube.color, scene.cube_rand, self.device)
+        self.dr_info = [{} for _ in range(self.num_envs)]
         self.env.reset()
+        self._warmup_textures()
+
+    def _warmup_textures(self, ticks=4):
+        """Show every texture material once, spread over the envs, so the renderer has loaded them all before the first
+        recorded frame (a texture shown for the first time can take a few frames to appear)."""
+        warm = [r for r in self.randomizers.values() if hasattr(r, "warmup_items")]
+        rounds = max([-(-r.warmup_items() // self.num_envs) for r in warm], default=0)
+        for k in range(rounds):
+            for r in warm:
+                for i in range(self.num_envs):
+                    item = k * self.num_envs + i
+                    if item < r.warmup_items():
+                        r.warmup(item, i)
+            for _ in range(ticks):
+                self.step()
 
     # ------------------------------------------------------------------ reset
-    def reset(self, cube_xy_yaw):
+    def reset(self, cube_xy_yaw, generator=None):
         """cube_xy_yaw (N, 3): x, y (env frame, m), yaw (deg). Robot to the yaml start (default joint positions),
-        cube dropped at spawn_z, settle. Returns the settled cube position (N, 3, world) and orientation (N, 4)."""
+        cube dropped at spawn_z, new randomized looks per env if any (described in self.dr_info), settle.
+        Returns the settled cube position (N, 3, world) and orientation (N, 4)."""
         n, dev = self.num_envs, self.device
+        for name, r in self.randomizers.items():
+            for i, info in enumerate(r.randomize(range(n), generator)):
+                self.dr_info[i][name] = info
         q = self.robot.data.default_joint_pos.clone()
         self.robot.write_joint_state_to_sim(q, torch.zeros_like(q))
         self.targets = q.clone()

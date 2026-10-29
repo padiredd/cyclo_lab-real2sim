@@ -10,6 +10,7 @@ Usage (inside the container, from the repo root; or data_collection/run_collect.
     CUDA_VISIBLE_DEVICES=4 /isaac-sim/python.sh data_collection/collect.py --name pick_cube_left --episodes 200 --num_envs 16
 """
 import argparse
+import copy
 import dataclasses
 import json
 import os
@@ -20,7 +21,8 @@ sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 
 from isaaclab.app import AppLauncher
 
-from collect_config import BoardConfig, CollectConfig
+from collect_config import (BoardConfig, CameraRandConfig, CollectConfig, CubeRandConfig, LightRandConfig,
+                            SurroundingsConfig, TableRandConfig, TrajectoryRandConfig)
 
 parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
 parser.add_argument("--name", required=True, help="Output set name under --out_root.")
@@ -38,6 +40,18 @@ parser.add_argument("--jitter", type=float, help="Override the +- position jitte
 parser.add_argument("--tilt", type=float, nargs=2, help="Override the approach tilt range (deg).")
 parser.add_argument("--azimuth", type=float, nargs=2, help="Override the approach azimuth range (deg).")
 parser.add_argument("--board", action="store_true", help="Add the foam board on the table's far edge (BoardConfig).")
+parser.add_argument("--area", type=float, nargs=4, metavar=("X0", "X1", "Y0", "Y1"),
+                    help="Place the block uniformly over this rectangle (m, env frame) instead of centre +- jitter.")
+parser.add_argument("--surroundings", action="store_true",
+                    help="Randomized backdrop around the table: real lab backgrounds or library textures (SurroundingsConfig).")
+parser.add_argument("--rand_table", action="store_true", help="Randomized table look per episode (TableRandConfig).")
+parser.add_argument("--rand_lights", action="store_true", help="Randomized lights per episode (LightRandConfig).")
+parser.add_argument("--rand_cameras", action="store_true", help="Jittered camera mounts and FOV per episode (CameraRandConfig).")
+parser.add_argument("--rand_cube", action="store_true", help="Jittered block colour and roughness per episode (CubeRandConfig).")
+parser.add_argument("--rand_traj", action="store_true",
+                    help="Varied grasp timing, pre-close pause, pre-grasp distance, lift height, reach path (TrajectoryRandConfig).")
+parser.add_argument("--dr", action="store_true", help="All domain randomization: --surroundings --rand_table --rand_lights"
+                    " --rand_cameras --rand_cube --rand_traj.")
 AppLauncher.add_app_launcher_args(parser)
 args = parser.parse_args()
 args.enable_cameras = True
@@ -65,6 +79,13 @@ def build_config():
     if args.centre: cfg.sampling.centre = tuple(args.centre)
     if args.jitter is not None: cfg.sampling.jitter = args.jitter
     if args.board: cfg.scene.board = BoardConfig()
+    if args.area: cfg.sampling.area = tuple(args.area)
+    if args.surroundings or args.dr: cfg.scene.surroundings = SurroundingsConfig()
+    if args.rand_table or args.dr: cfg.scene.table_rand = TableRandConfig()
+    if args.rand_lights or args.dr: cfg.scene.light_rand = LightRandConfig()
+    if args.rand_cameras or args.dr: cfg.scene.camera_rand = CameraRandConfig()
+    if args.rand_cube or args.dr: cfg.scene.cube_rand = CubeRandConfig()
+    if args.rand_traj or args.dr: cfg.traj_rand = TrajectoryRandConfig()
     if args.tilt: cfg.grasp.tilt_deg = tuple(args.tilt)
     if args.azimuth: cfg.grasp.azimuth_deg = tuple(args.azimuth)
     return cfg
@@ -80,7 +101,7 @@ def main():
     ik = ArmIK(scene.robot, side, device, locked_joints=cfg.ik.locked_joints, max_joint_step=cfg.ik.max_joint_step,
                damping=cfg.ik.damping, posture_gain=cfg.ik.posture_gain)
     gen = torch.Generator(device=device).manual_seed(args.seed)
-    planner = GraspPlanner(ik, cfg.grasp, cfg.scene.fps, device, gen)
+    planner = GraspPlanner(ik, cfg.grasp, cfg.scene.fps, device, gen, rand=cfg.traj_rand)
     cameras = dict(CAMERA_FILES)
     if cfg.scene.head_camera:
         cameras["cam_left_head"] = "cam_left_head.mp4"
@@ -96,7 +117,7 @@ def main():
         # ---- place the cube, plan the grasps
         cube_xy_yaw = sample_cube_poses(n, scene, cfg, side, gen, device)
         with torch.no_grad():
-            cube_pos, cube_quat = scene.reset(cube_xy_yaw)
+            cube_pos, cube_quat = scene.reset(cube_xy_yaw, gen)
             if n_batches == 1:  # the renderer's ghost of the block at its spawn position fades slowest after startup
                 for _ in range(3 * cfg.scene.settle_ticks):
                     scene.step()
@@ -139,7 +160,10 @@ def main():
                     "cube_settled_pos": (cube_pos[i] - scene.origins[i]).tolist(),
                     "grasp_tilt_deg": float(planner.tilt_deg[i]), "grasp_azimuth_deg": float(planner.azimuth_deg[i]),
                     "cube_lift": float(lift[i]), "gripper_joint1_end": float(grip_q[i]),
-                    "final_phase": PHASES[int(planner.phase[i])], "table_top_z": scene.table_top_z}
+                    "final_phase": PHASES[int(planner.phase[i])], "table_top_z": scene.table_top_z,
+                    "dr": copy.deepcopy(scene.dr_info[i])}
+            if cfg.traj_rand is not None:
+                meta["traj"] = planner.traj_info(i)
             rec.save(i, os.path.join(out_dir, f"episode_{ep_id:04d}"), meta)
             index["episodes"].append({**meta, "length": rec.length(i)})
             ep_id += 1

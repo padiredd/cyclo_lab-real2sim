@@ -37,6 +37,7 @@ PATH=~/miniconda3/envs/lerobot/bin:$PATH python data_collection/to_lerobot.py \
 | `inspect_episodes.py` | Per-episode and per-phase summary, hand pose at the grasp vs the closest real grasp (joint comparison) |
 | `make_strips.sh` | Host-side head-camera frame strips (`analysis/strips/<set>/`) |
 | `to_lerobot.py` | Converter to LeRobot v3 with the real datasets' features |
+| `surroundings/` | Real-lab backdrop around the table for the head camera (`--surroundings`): background extraction, head-camera pose probe, texture baking, tone calibration, `Backdrop` scene class, preview. See `surroundings/README.md` |
 | `analysis/probe_real_grasp.py` | Replays real joint states in sim: grasp pose, approach angles, finger gap, pad geometry |
 | `analysis/compare_ik_to_real.py` | Feeds the real hand path to the IK and compares joints frame by frame |
 | `analysis/convert_joint_states_npz.py` | Rod demos' joint_states.npz -> the 22-dim 15 fps layout |
@@ -73,9 +74,10 @@ Result: 6/6 successes over two batches, all phases converge, fingers stop at 0.6
 | Set | Spec | Result |
 |---|---|---|
 | `data_local/sim_demos/pick_cube_lime_100` (seed 1, 16 envs, 2026-10-28) | lime 5x5x4 block with hole, centre (0.50, 0.19) +-3 cm, yaml start | 100 episodes kept, 111/112 attempts succeeded; 153 ticks (10.2 s) each, one 183; lift 10-12 cm; fingers stop at 0.64-0.69; 578 MB; preview `analysis/videos/lime_100_preview.mp4` |
+| `data_local/sim_demos/pick_cube_lime_250_board` (seed 3, 16 envs, GPU 4, 2026-10-29, 36 min) | same block and planner, **`--board`** (far-edge foam board + tape), **centre (0.48, 0.19) +-5 cm** (10 x 10 cm box, user; contains the old +-3 cm box, only x > ~0.525 at low y hits the 0.80 m reach check), yaw +-10 deg, yaml start, all three cameras (head + both wrists; convert with `to_lerobot.py --with_head` to keep the head cam) | 250 episodes kept, 256/256 attempts succeeded; block x 0.430-0.528, y 0.140-0.240, roughly uniform (81 inside the old box); 153 ticks each (10 at 183), 38,550 frames; lift 10-12 cm; 1.5 GB. Preview (centre 0.475, seed 2, 16/16): `pick_cube_250_preview`, video `analysis/videos/pick_cube_250_preview.mp4` |
 LeRobot v3 version (lab225, 2026-10-28): `~/cyclo_lab/data_local/lerobot/pick-cube-lime-sim-100`: 100 episodes,
 15480 frames at 15 fps, observation.state 22, action 16, two wrist videos 424x240 (41 MB). Head video not included by
-default (`--with_head`). Two cosmetic differences from the ROBOTIS-converted real sets: LeRobot 0.6.1 writes the video
+default (`--with_head`; `--resize H W` stretches every camera to one shape, for 3-camera policies). Two cosmetic differences from the ROBOTIS-converted real sets: LeRobot 0.6.1 writes the video
 feature shape as (424, 240, 3) with names height/width/channels (real: (3, 424, 240)) and encodes AV1 instead of H.264;
 the LeRobot loader decodes both to the same (3, H, W) tensors. The lab225 lerobot env needed `pip install imageio`.
 
@@ -137,6 +139,27 @@ odometry; training range < 0.01 rad) pinned to their training midpoint. Head + l
 | `rollouts/pick_cube/leftcam_50` (seed 0, 25 envs, 12.5 min, 336 MB) | **38/50 picked (76%)**. Picks take 180-236 ticks (demos: 153), lift 10-11 cm. By block x: 0.47-0.49 20/20, 0.49-0.51 10/13, 0.51-0.53 8/17; by y: 0.16-0.18 6/10, 0.18-0.20 12/15, 0.20-0.22 20/25. Failures: 8 never closed the gripper (stalled above the block), 2 lifted the block but only in the last second (ep 21, 39: late picks, failed the 15-tick rule before time-out), 1 partial lift of 3.6 cm (ep 3), 1 closed beside the block (ep 47). |
 | `rollouts/pick_cube/leftcam_50_ddim10` (same seed/positions, DDIM-10 eta 0, no video, 4.1 min) | **46/50 picked (92%)**. Paired with the DDPM run: both 35, DDIM only 11, DDPM only 3, neither 1. By x: 20/20, 13/13, 13/17; by y: 10/10, 14/15, 22/25. Picks faster (mean 189 ticks vs 200). All 4 failures = gripper never closed, at x >= 0.51. Deterministic sampling suits the single-mode scripted demos; on the real teleop rod data DDPM beat DDIM-10 (26 vs 20/52). |
 
+
+## DR set + training (2026-10-29, local GPU 3, running unattended): see `dr_train/README.md`
+
+## Training on the 250-demo board set (2026-10-29, lab225, running)
+Two diffusion policies on `pick_cube_lime_250_board` (250 eps, 38,550 frames, 15 fps), same heavy-augmentation recipe as
+the 2026-10-27 run (LeRobot 0.6.1 ROBOTIS fork, 100k steps, batch 8, Adam 1e-4 (0.95, 0.999) wd 1e-6, cosine 500
+warm-up, DDPM 100, horizon 64 / 32 / 1 obs, ResNet18 per camera, image transforms on); checkpoints every 20k (lab 3-cam
+setting; 10k would not fit lab225's disk). Both share the 4090 (~8-9 step/s each, ~3.2-3.4 h).
+
+| Run | Dataset (lab225 `~/cyclo_lab/data_local/lerobot/`) | Cameras | Params | Config |
+|---|---|---|---|---|
+| wrist | `pick-cube-lime-sim-250-board-wrist` (101 MB) | left + right wrist, native 424 x 240 | 274,472,400 | `train_config_pick_cube_250_board_wrist_heavyaug.json` |
+| 3cam | `pick-cube-lime-sim-250-board-3cam` (153 MB) | head + both wrists, all stretched to 240 x 240 | 287,504,496 | `train_config_pick_cube_250_board_3cam_heavyaug.json` |
+
+The 3-camera run follows the lab's 3-camera recipe (HF `omkarpatil/move-soft-toy-left-dp-cam3-diffusion`: "Diffusion
+Policy requires every camera to share one resolution"; the fork's `validate_features` rejects mixed shapes even with
+`resize_shape`): every view stretched to 240 x 240, full field of view, no crop or pad (`to_lerobot.py --resize 240 240`,
+cv2 INTER_AREA). The lab ran its 3-cam models without augmentation; ours keep heavy augmentation (user). A sim rollout
+of the 3-cam policy must apply the same stretch to the head and wrist images. Outputs: lab225
+`~/cyclo_lab/checkpoints_train/pick-cube-lime-sim-250-board-{wrist,3cam}-heavyaug-dp/` (+ `.log`).
+
 ## Push-cube task (design + probes, 2026-10-28; no task code yet)
 Design (user approved 2026-10-28): the left arm pushes the lime block 10 cm sideways toward the robot's midline (-y) to a
 fixed goal with the closed gripper; success = block centre within tolerance of the goal, still upright. Same block,
@@ -185,12 +208,15 @@ table, top leaning away from the robot, light-grey foam face framed by white tap
 - `collect_config.py`: `BoardConfig` (all numbers + where they come from) and `SceneConfig.board` (default `None`,
   i.e. the original scene). `--board` on `collect.py` / `rollout_policy.py` turns it on.
 - `scene.py`: `board_cfgs()`: one static 1 cm cuboid with collision (2.0 m x 0.343 m, pivoted 20 deg about its bottom
-  edge), visual-only tape strips on its robot-facing face (white side borders; no top strip, the face colour runs to the top
-  edge) and a bottom border plus a strip flat on the table in `bottom_tape_color` 0.5 (renders ~228 vs face ~213).
+  edge), visual-only tape matching the real head camera: a border along the bottom of the
+  robot-facing face in `bottom_tape_color` 0.35 (no top or side strips: face colour to the edges), a white 5 cm strip
+  lying on the table along the board's bottom, and two small white 5 cm wide tape patches folded over the table's left and right edges
+  (5.5 cm flat on top from |y| 0.915, then down the rounded cloth edge along `patch_profile`, measured from the mesh), 31.5 cm in front of the board (36 cm
+  matched the real patches' head-camera rows 180-192; the user moved them 4.5 cm further away).
   `PickCubeScene(..., cfg_hook=...)` lets a script edit the env cfg before the env is built.
 - `analysis/preview_board.py`: renders head / left wrist / a phone-like camera, prints the table's bounds and the
   height profile of its top across the far and side edges; images in `analysis/board/` (`lean20_final_*` with the
-  board, `no_board_*` without; old renders are deleted when new ones are made).
+  board, `no_board_*` without, `lean20_patch_phone.png` a close-up of a folded patch; old renders are deleted when new ones are made).
 
 Placement (user: the board stands exactly on the table edge, as wide as the table):
 - The table mesh is a draped cloth. Its top is flat (z 0.720-0.729) to x 1.24 and drops at x 1.25, and to |y| 0.98,
@@ -198,7 +224,64 @@ Placement (user: the board stands exactly on the table edge, as wide as the tabl
   face is at x 1.245, its bottom at z 0.724, and it spans y +-1.0.
 - Lean 20 deg, estimated from the photo (the real head camera cannot resolve it: the top edge moves < 2 px for
   10-30 deg).
-- Face grey 0.35 (linear): ~213/255 in the head camera vs ~150 for the table and ~240 for the tape (user: near white,
-  not the table colour; 0.06 matched the real head camera at ~100/255, 0.15 gave ~170).
+- Face grey 0.18 (linear): ~178-183/255 in the head camera vs ~150 for the table; tape toned down (user): bottom
+  border 0.35 (~211), table tape and patches 0.4 (~226-238, was ~243 at 0.83)
+  (user: light, but toned down from 0.35 = ~213 and 0.25 = ~198; 0.06 matched the real head camera at ~100/255).
 - Note: in the real head camera (omkarpatil/pick-blue-cylinder-right-armx2) the board's bottom is at row 147 of 376,
   which the sim reproduces with the board at x ~1.11, i.e. the real table is ~13 cm shallower than the sim table top.
+
+## Surroundings randomization (started 2026-10-28; nothing in the scene yet)
+
+Goal (user): randomize everything the head camera sees around the table (not the table or board, whose placement stays as
+is because the real-world policy already works on it). Plan: per-env floor patch over the grid ground plane, backdrop
+planes behind the board and beside the table with random textures, part of the time the real lab background.
+In the head camera the surroundings are only the strip above the board (rows ~0-22) and the areas beside the board and
+table edges; the wrist cameras barely see them.
+
+Step 1 done: `surroundings/extract_backgrounds.py` (host, `/usr/bin/python3`, which has numpy + PIL) makes clean images of
+the real lab from the fixed head camera: per-pixel median over 24 frames per episode, plus a "noarm" median over only the
+non-arm-black samples (the arms rest at their start pose for much of each episode, so the plain median keeps them).
+Run 2026-10-28 on four sessions, both head cameras (`data_local/backgrounds/<session>/`, overview
+`data_local/backgrounds/contact_sheet.png`), ~4 min:
+right_armx2 (HF omkarpatil/pick-blue-cylinder-right-armx2, head videos downloaded to `data_local/pick-blue-cylinder-right-armx2`,
+20 eps), left_arm (26), right_arm (25), handover (11). The noarm images show the lab cleanly around the table; residue of
+the rod and arm is left only on the table, which is not used. The sessions differ (people, monitors on/off), so they give
+8 real variants (4 sessions x 2 head cameras).
+
+Step 2 done (2026-10-28, user: "go ahead with the projected backdrop"): `collect.py --surroundings` puts a per-env
+floor patch and three walls around the table, textured each episode with one of the 8 real backgrounds projected from
+the head camera, unlit and invisible to secondary rays. Code: `surroundings/` (README there), `SurroundingsConfig` in
+`collect_config.py`, `PickCubeScene` creates the backdrop and picks a variant in `reset(cube_xy_yaw, generator)`, and
+`meta.json` records it as `"backdrop"`. Rendered backdrop vs photo: 4.5-6.7 grey levels mean difference after the tone
+table; the table's pixels are unchanged. Preview: 16/16 picks, video `analysis/videos/pick_cube_surroundings_preview.mp4`.
+No demo run with it yet (user reviews the videos first).
+
+Step 3 (2026-10-29, user: "build these too"): the rest of the randomization, all off by default.
+- `--surroundings` now also shows library textures: `surroundings/fetch_textures.py` downloaded 82 CC0 colour maps
+  from ambientCG (75 train, 7 held out) to `data_local/textures/ambientcg`; per episode p_real 0.4 real background,
+  p_texture 0.5 floor + wall textures (tiled 0.5-2 m), rest grid floor.
+- `--rand_table` (`scene_rand.TableRandomizer`, `TableRandConfig`): nominal 25 %, random flat colour 25 %, texture
+  50 % through planar texture coordinates (the mesh's own UVs are a baked atlas). Gains tuned on the head camera:
+  table grey 101-215 vs nominal 123-148 (texture gain 0.5 / colour value 0.5 had washed most tables out to 200-240).
+- `--rand_lights` (`scene_rand.LightRandomizer`, `LightRandConfig`): per env the two ceiling lights (glare spots)
+  move +-0.6 m, z 2.4-3.2 m, intensity x0.4-1.6, 3500-7000 K; the shared dome x0.6-1.4 per reset; 20 % nominal.
+- `--rand_cameras` (`scene_rand.CameraRandomizer`, `CameraRandConfig`, added 2026-10-29): per env and episode every
+  camera's mount (its prim's translate/orient under the link) shifted +-5 mm / turned +-1 deg per axis (wrists),
+  +-15 mm / +-2 deg (head), FOV x(1 +- 0.03) via horizontalAperture; 20 % nominal. Checked on the smoke set: head
+  framing and board line move, wrist gripper band moves a few px.
+- `--rand_cube` (`scene_rand.CubeLookRandomizer`, `CubeRandConfig`, 2026-10-29): block colour jittered in sRGB HSV
+  (hue +-0.05, sat +-0.1 clipped, value +-0.1), roughness 0.3-0.8; 20 % nominal lime. Physics/size unchanged.
+- `--rand_traj` (`TrajectoryRandConfig`, in `grasp_planner.GraspPlanner`, 2026-10-29): per episode each phase duration
+  x0.75-1.35, 0-0.5 s pause at the grasp point before the fingers close, pre-grasp distance 5-11 cm, lift 8-15 cm,
+  reach bent through +-4 cm x/y, 0-6 cm z at mid-reach. Start pose (yaml) and grasp angles as before. `meta.json`
+  records `"traj"`. Episodes now 133-191 ticks instead of 153; use `--max_ticks 400`.
+- `--dr` = all six (was the first three until 2026-10-29); `--area X0 X1 Y0 Y1` = block uniform over a rectangle
+  (reach-filtered). `rollout_policy.py --dr` = the first five (no trajectory), plus `--dr_split heldout` for unseen
+  textures. `meta.json` records `"dr"`.
+- No distractor objects (user, 2026-10-29).
+- Block positions (`analysis/plot_block_positions.py` -> `analysis/block_positions.png`): the 250-demo set covers
+  x 0.43-0.53, y 0.14-0.24, the right corner of the real grasps (median y 0.29). Proposed `--area 0.36 0.56 0.06 0.42`:
+  81 % reachable, 586 cm2 vs 100 cm2, holds 64 of 78 real grasps. Some of those positions are outside the left wrist
+  camera's start view, so the head camera matters for them.
+- Static check: `analysis/preview_dr.py` -> `analysis/dr/head_grid.png`, `wrist_grid.png`.
+- Found: `/World/ground` carries its own sphere light at (0, 0, 2.5); it lights env 0 more than far envs (all data so far).
