@@ -22,7 +22,7 @@ The input CSV is K1 Rev.1-native: root pose (3 position + 4 quaternion columns)
 followed by exactly 23 K1 Rev.1 joint columns.
 
 Example:
-    ./third_party/IsaacLab/isaaclab.sh -p scripts/tools/motion/csv_to_npz.py \
+    ./third_party/IsaacLab/isaaclab.sh -p scripts/scripts/motion/csv_to_npz.py \
         -f /path/to/dance1_raw.csv \
         --output_name /path/to/dance1.npz \
         --input_fps 50 --output_fps 50 --root-quat-order xyzw --headless

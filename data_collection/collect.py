@@ -1,0 +1,155 @@
+"""Collect pick-cube demonstrations in the simulator with the scripted grasp planner (left arm by default).
+
+Each batch: every env gets the robot at the yaml start pose and the block just below the left wrist camera (+- jitter);
+the planner reaches, approaches, closes, lifts; every tick is recorded at 15 Hz in the real datasets' layout
+(observation.state 22, action 16 = the joint targets sent, wrist cameras 424x240 portrait, head camera 672x376).
+An episode succeeds when the cube is lifted >= lift_thresh and still held; only successes are kept unless
+--keep_failed. Output: data_local/sim_demos/<name>/episode_XXXX/ + index.json. Convert with to_lerobot.py.
+
+Usage (inside the container, from the repo root; or data_collection/run_collect.sh <gpu> <name> [args]):
+    CUDA_VISIBLE_DEVICES=4 /isaac-sim/python.sh data_collection/collect.py --name pick_cube_left --episodes 200 --num_envs 16
+"""
+import argparse
+import dataclasses
+import json
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+
+from isaaclab.app import AppLauncher
+
+from collect_config import BoardConfig, CollectConfig
+
+parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+parser.add_argument("--name", required=True, help="Output set name under --out_root.")
+parser.add_argument("--episodes", type=int, default=100, help="Successful episodes to collect.")
+parser.add_argument("--num_envs", type=int, default=16)
+parser.add_argument("--arm", choices=("l", "r"), default="l")
+parser.add_argument("--seed", type=int, default=0)
+parser.add_argument("--keep_failed", action="store_true", help="Also save failed episodes (flagged in meta.json).")
+parser.add_argument("--no_head", action="store_true", help="Do not record the head camera.")
+parser.add_argument("--max_batches", type=int, default=0, help="Stop after this many batches (0 = until --episodes).")
+parser.add_argument("--max_ticks", type=int, default=300, help="Give up on a batch after this many ticks.")
+parser.add_argument("--out_root", default="data_local/sim_demos")
+parser.add_argument("--centre", type=float, nargs=2, help="Override the block centre x y (m).")
+parser.add_argument("--jitter", type=float, help="Override the +- position jitter (m).")
+parser.add_argument("--tilt", type=float, nargs=2, help="Override the approach tilt range (deg).")
+parser.add_argument("--azimuth", type=float, nargs=2, help="Override the approach azimuth range (deg).")
+parser.add_argument("--board", action="store_true", help="Add the foam board on the table's far edge (BoardConfig).")
+AppLauncher.add_app_launcher_args(parser)
+args = parser.parse_args()
+args.enable_cameras = True
+args.headless = True
+app_launcher = AppLauncher(args)
+simulation_app = app_launcher.app
+
+import numpy as np
+import torch
+
+from arm_ik import ArmIK
+from grasp_planner import DONE, PHASES, GraspPlanner
+from recorder import EpisodeRecorder
+from sampling import sample_cube_poses
+from scene import PickCubeScene
+
+CAMERA_FILES = {"cam_left_wrist": "cam_left_wrist.mp4", "cam_right_wrist": "cam_right_wrist.mp4"}
+WRIST_KEYS = {"observation.images.rgb.cam_left_wrist": "cam_left_wrist",
+              "observation.images.rgb.cam_right_wrist": "cam_right_wrist"}
+
+
+def build_config():
+    cfg = CollectConfig(arm=args.arm)
+    cfg.scene.head_camera = not args.no_head
+    if args.centre: cfg.sampling.centre = tuple(args.centre)
+    if args.jitter is not None: cfg.sampling.jitter = args.jitter
+    if args.board: cfg.scene.board = BoardConfig()
+    if args.tilt: cfg.grasp.tilt_deg = tuple(args.tilt)
+    if args.azimuth: cfg.grasp.azimuth_deg = tuple(args.azimuth)
+    return cfg
+
+
+def main():
+    cfg = build_config()
+    out_dir = os.path.join(args.out_root, args.name)
+    os.makedirs(out_dir, exist_ok=True)
+    device = "cuda:0"
+    scene = PickCubeScene(args.num_envs, device, cfg.cube, cfg.scene)
+    n, side = scene.num_envs, cfg.arm
+    ik = ArmIK(scene.robot, side, device, locked_joints=cfg.ik.locked_joints, max_joint_step=cfg.ik.max_joint_step,
+               damping=cfg.ik.damping, posture_gain=cfg.ik.posture_gain)
+    gen = torch.Generator(device=device).manual_seed(args.seed)
+    planner = GraspPlanner(ik, cfg.grasp, cfg.scene.fps, device, gen)
+    cameras = dict(CAMERA_FILES)
+    if cfg.scene.head_camera:
+        cameras["cam_left_head"] = "cam_left_head.mp4"
+    rec = EpisodeRecorder(n, cameras, cfg.scene.fps)
+    print(f"[COLLECT] {n} envs, arm {side}, TCP offset in link7 {[round(v, 4) for v in ik.offset_pos.tolist()]},"
+          f" fingertip gap {ik.tip_gap:.3f} m", flush=True)
+    index = {"config": dataclasses.asdict(cfg), "args": {k: v for k, v in vars(args).items() if not k.startswith("_")},
+             "episodes": []}
+    n_ok = n_fail = ep_id = n_batches = 0
+    t0 = time.time()
+    while n_ok < args.episodes and (not args.max_batches or n_batches < args.max_batches):
+        n_batches += 1
+        # ---- place the cube, plan the grasps
+        cube_xy_yaw = sample_cube_poses(n, scene, cfg, side, gen, device)
+        with torch.no_grad():
+            cube_pos, cube_quat = scene.reset(cube_xy_yaw)
+            if n_batches == 1:  # the renderer's ghost of the block at its spawn position fades slowest after startup
+                for _ in range(3 * cfg.scene.settle_ticks):
+                    scene.step()
+            planner.plan(cube_pos, cube_quat, table_top_w=scene.table_top_z + scene.origins[:, 2])
+            rec.clear()
+            active = torch.ones(n, dtype=torch.bool, device=device)
+            # ---- run the batch
+            for tick in range(args.max_ticks):
+                pos, quat, grip = planner.targets()
+                scene.set_arm_targets(side, ik.step(pos, quat))
+                scene.set_gripper_targets(side, grip)
+                tcp_pos, tcp_quat = ik.tcp_pose_w()
+                ids = active.nonzero().squeeze(-1).tolist()
+                arrays = {"state": scene.state22(), "action": scene.action16(), "cube_pose": scene.cube_pose_env(),
+                          "tcp_pose": torch.cat([tcp_pos - scene.origins, tcp_quat], -1),
+                          "tcp_target": torch.cat([pos - scene.origins, quat], -1), "phase": planner.phase}
+                arrays = {k: v[ids].cpu().numpy() for k, v in arrays.items()}
+                wrist = scene.wrist_images()
+                images = {WRIST_KEYS[k]: v[ids].cpu().numpy() for k, v in wrist.items()}
+                if cfg.scene.head_camera:
+                    images["cam_left_head"] = scene.head_image()[ids].cpu().numpy()
+                rec.add(ids, arrays, images)
+                scene.step()
+                planner.advance()
+                active &= planner.phase < DONE
+                if not active.any():
+                    break
+            lift = scene.cube_lift()
+            grip_q = scene.gripper_joint1(side)
+            held = grip_q < cfg.grasp.gripper_close - cfg.success.closed_margin
+            success = (planner.phase == DONE) & (lift >= cfg.success.lift_thresh) & held
+        # ---- save
+        for i in range(n):
+            ok = bool(success[i])
+            n_ok += ok
+            n_fail += not ok
+            if (ok and n_ok > args.episodes) or (not ok and not args.keep_failed):
+                continue
+            meta = {"episode": ep_id, "success": ok, "arm": side, "cube_init_xy_yaw": cube_xy_yaw[i].tolist(),
+                    "cube_settled_pos": (cube_pos[i] - scene.origins[i]).tolist(),
+                    "grasp_tilt_deg": float(planner.tilt_deg[i]), "grasp_azimuth_deg": float(planner.azimuth_deg[i]),
+                    "cube_lift": float(lift[i]), "gripper_joint1_end": float(grip_q[i]),
+                    "final_phase": PHASES[int(planner.phase[i])], "table_top_z": scene.table_top_z}
+            rec.save(i, os.path.join(out_dir, f"episode_{ep_id:04d}"), meta)
+            index["episodes"].append({**meta, "length": rec.length(i)})
+            ep_id += 1
+        with open(os.path.join(out_dir, "index.json"), "w") as f:
+            json.dump(index, f, indent=1)
+        print(f"[COLLECT] batch {n_batches}: {n_ok} ok / {n_fail} failed so far, {ep_id} saved, {time.time() - t0:.0f} s",
+              flush=True)
+    print(f"[COLLECT] done: {ep_id} episodes in {out_dir} ({n_ok} successes, {n_fail} failures)", flush=True)
+
+
+if __name__ == "__main__":
+    main()
+    simulation_app.close()

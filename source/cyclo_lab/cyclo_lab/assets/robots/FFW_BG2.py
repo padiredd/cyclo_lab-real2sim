@@ -37,21 +37,28 @@ FFW_BG2_CFG = ArticulationCfg(
         activate_contact_sensors=True,
     ),
     init_state=ArticulationCfg.InitialStateCfg(
+        # Home pose matches the real robot bringup (ai_worker, branch feature-intelligence:
+        # ffw_bringup/config/ffw_bg2_rev4_follower/ffw_bg2_follower_initial_positions.yaml, final step1).
         joint_pos={
             # Lift joint
-            "lift_joint": 0.0,
+            "lift_joint": -0.10,
 
             # Left arm joints
             **{f"arm_l_joint{i + 1}": 0.0 for i in range(7)},
+            "arm_l_joint1": 0.75,
+            "arm_l_joint4": -2.3,
             # Right arm joints
             **{f"arm_r_joint{i + 1}": 0.0 for i in range(7)},
+            "arm_r_joint1": 0.75,
+            "arm_r_joint4": -2.3,
 
             # Left and right gripper joints
             **{f"gripper_l_joint{i + 1}": 0.0 for i in range(4)},
             **{f"gripper_r_joint{i + 1}": 0.0 for i in range(4)},
 
             # Head joints
-            **{f"head_joint{i + 1}": 0.0 for i in range(2)},
+            "head_joint1": 0.69,
+            "head_joint2": 0.0,
         },
     ),
     actuators={

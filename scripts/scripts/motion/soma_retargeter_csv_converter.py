@@ -25,7 +25,7 @@ By default, root translation is interpreted as centimeters and all rotations as
 degrees. The default FPS conversion is 30 Hz input to 50 Hz output.
 
 Example:
-    ./third_party/IsaacLab/isaaclab.sh -p scripts/tools/motion/soma_retargeter_csv_converter.py \
+    ./third_party/IsaacLab/isaaclab.sh -p scripts/scripts/motion/soma_retargeter_csv_converter.py \
         -f source/cyclo_lab/data/motions/K1_rev1/dance1/dance1_soma.csv \
         --output_name source/cyclo_lab/data/motions/K1_rev1/dance1/dance1.npz \
         --headless
