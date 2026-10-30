@@ -32,7 +32,7 @@ parser.add_argument("--episodes", type=int, nargs="*", default=None, help="Episo
 parser.add_argument("--out_dir", type=str, required=True, help="Output directory.")
 parser.add_argument("--num_envs", type=int, default=32, help="Candidate rod poses rendered per step.")
 parser.add_argument("--wrist_rot90", type=int, default=1, help="As in rollout_diffusion_policy.py.")
-parser.add_argument("--wrist_yaw_deg", type=float, default=-4.5, help="As in rollout_diffusion_policy.py.")
+parser.add_argument("--wrist_yaw_deg", type=float, default=0.0, help="As in rollout_diffusion_policy.py.")
 parser.add_argument(
     "--real_start_pose", action="store_true",
     help="Diagnostic only: hold each episode's recorded first joint state (<i>/joint_states.npz) instead of the yaml"

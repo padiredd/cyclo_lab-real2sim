@@ -15,8 +15,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
-BASE = REPO / "data_collection/train_config_pick_cube_250_board_3cam_heavyaug.json"
-DATASET = REPO / "data_local/lerobot/pick-cube-lime-sim-250-board-3cam"
+BASE = REPO / "data_collection/train_config_pick_cube_topdown_500_3cam_heavyaug.json"   # 2026-10-30: the 500-ep top-down set
+DATASET = REPO / "data_local/lerobot/pick-cube-topdown-25cm-500-3cam"
 OUT_ROOT = REPO / "checkpoints_train"
 
 NOISE_DEG = 1.0
@@ -24,8 +24,8 @@ NOISE_DIMS = list(range(7))  # arm_l_joint1..7; gripper_l (7) and everything els
 DROPOUT_PROB = 0.1
 
 RUNS = {
-    "A": {"name": "pick-cube-lime-sim-250-board-3cam-heavyaug-sn1deg-dp", "dropout": False},
-    "B": {"name": "pick-cube-lime-sim-250-board-3cam-heavyaug-sn1deg-drop10-dp", "dropout": True},
+    "A": {"name": "pick-cube-topdown-25cm-500-3cam-heavyaug-sn1deg-dp", "dropout": False},
+    "B": {"name": "pick-cube-topdown-25cm-500-3cam-heavyaug-sn1deg-drop10-dp", "dropout": True},
 }
 
 

@@ -71,9 +71,9 @@ parser.add_argument(
 parser.add_argument(
     "--wrist_yaw_deg",
     type=float,
-    default=-4.5,
+    default=0.0,
     help="Extra wrist camera yaw about camera_link z on top of the URDF pose, in degrees (positive = away from the"
-    " gripper). The default -4.5 (toward the gripper) matches how much gripper the real wrist videos show.",
+    " gripper). Default 0 = exactly the ROBOTIS URDF mount (since 2026-10-30; the old default was -4.5).",
 )
 parser.add_argument(
     "--joint_pos",
@@ -140,6 +140,12 @@ parser.add_argument(
     "--real_episode", type=str, default="",
     help="Real demo this rollout's rod pose was aligned to (align_rod_to_real.py); only recorded in the summary.",
 )
+parser.add_argument("--robot", choices=("bg2", "sg2"), default="bg2",
+                    help="sg2 = the real robot's model (FFW_SG2) swapped into the scene as in data_collection/scene.py.")
+parser.add_argument("--cad_gripper", action="store_true",
+                    help="With --robot sg2: ROBOTIS's RH-P12-RN CAD as the gripper visuals (data_collection/real_gripper/cad/).")
+parser.add_argument("--wrist_calib", type=str, default=None,
+                    help="Dir with left.json/right.json wrist camera corrections (real_gripper/analysis/calibrate_wrist_cam.py).")
 parser.add_argument("--seed", type=int, default=0, help="Seed for the diffusion sampling noise.")
 parser.add_argument("--video_dir", type=str, default="logs/rollout_diffusion", help="Directory to save the videos in.")
 # append AppLauncher cli args
@@ -283,8 +289,20 @@ def main():
         # one gripper value for all four finger joints (the env's gripper drives only joint1; 2-4 follow its mimic joints)
         setattr(env_cfg.actions, f"gripper_{side}_action", JointPositionActionCfg(
             asset_name="robot", joint_names=[f"gripper_{side}_joint[1-4]"], scale=1.0, use_default_offset=False))
-    add_wrist_cameras(env_cfg.scene, render_h, render_w, args_cli.wrist_yaw_deg)
+    calib = None
+    if args_cli.wrist_calib:
+        calib = {f"{side}_wrist_cam": json.load(open(os.path.join(args_cli.wrist_calib, f"{side}.json")))
+                 for side in ("left", "right")}
+    add_wrist_cameras(env_cfg.scene, render_h, render_w, args_cli.wrist_yaw_deg, calib=calib)
     add_head_camera(env_cfg.scene)
+    if args_cli.robot == "sg2":
+        # the real robot's model with the CAD gripper: same swap as the pick-cube scene (keeps this env's start pose,
+        # gripper drives/armature and rod); the head camera prim path is remapped like the wrist ones
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "..", "data_collection"))
+        from collect_config import SceneConfig
+        from scene import sg2_path, use_sg2
+        use_sg2(env_cfg, SceneConfig(robot="sg2", cad_gripper=args_cli.cad_gripper))
+        env_cfg.scene.head_cam.prim_path = sg2_path(env_cfg.scene.head_cam.prim_path)
     # third-person camera close in on the table, from the robot's front-left
     env_cfg.viewer.eye = (1.9, 1.3, 1.6)
     env_cfg.viewer.lookat = (0.45, 0.0, 0.85)

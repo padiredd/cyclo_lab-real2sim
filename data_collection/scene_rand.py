@@ -157,7 +157,9 @@ class CameraRandomizer:
         for name, (path, kind) in cameras.items():
             attrs = []
             for p in env_paths:
-                prim = stage.GetPrimAtPath(path.replace("{ENV_REGEX_NS}", p))
+                # the cfg path holds {ENV_REGEX_NS} or, once Isaac Lab has formatted it in place (e.g. after the SG2
+                # swap), the expanded regex namespace; both name the same per-env prim
+                prim = stage.GetPrimAtPath(path.replace("{ENV_REGEX_NS}", p).replace("/World/envs/env_.*", p))
                 assert prim.IsValid(), f"camera prim not found: {path} in {p}"
                 attrs.append(tuple(prim.GetAttribute(a) for a in ("xformOp:translate", "xformOp:orient", "horizontalAperture")))
                 assert all(a.IsValid() for a in attrs[-1]), f"{prim.GetPath()} lacks translate/orient/horizontalAperture"

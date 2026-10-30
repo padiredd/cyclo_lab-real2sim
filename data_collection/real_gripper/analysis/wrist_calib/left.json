@@ -1,0 +1,158 @@
+{
+ "rotvec_deg": [
+  0.871,
+  1.331,
+  0.104
+ ],
+ "translation_mm": [
+  -12.17,
+  0.64,
+  3.16
+ ],
+ "iou_before": 0.4987,
+ "iou_after": 0.6871,
+ "frames": 10,
+ "offset_pos": [
+  -0.012173,
+  0.000642,
+  0.003165
+ ],
+ "offset_rot": [
+  0.5024127,
+  0.4983968,
+  -0.489893,
+  -0.5091041
+ ],
+ "features": [
+  {
+   "q": 0.364,
+   "real_band": 395,
+   "sim_band": 421,
+   "real_tips": [
+    308,
+    296
+   ],
+   "sim_tips": [
+    310,
+    307
+   ]
+  },
+  {
+   "q": 0.126,
+   "real_band": 394,
+   "sim_band": 421,
+   "real_tips": [
+    317,
+    316
+   ],
+   "sim_tips": [
+    318,
+    314
+   ]
+  },
+  {
+   "q": 0.143,
+   "real_band": 394,
+   "sim_band": 419,
+   "real_tips": [
+    316,
+    296
+   ],
+   "sim_tips": [
+    317,
+    313
+   ]
+  },
+  {
+   "q": 0.129,
+   "real_band": 394,
+   "sim_band": 421,
+   "real_tips": [
+    316,
+    216
+   ],
+   "sim_tips": [
+    318,
+    314
+   ]
+  },
+  {
+   "q": 0.313,
+   "real_band": 394,
+   "sim_band": 421,
+   "real_tips": [
+    310,
+    286
+   ],
+   "sim_tips": [
+    311,
+    308
+   ]
+  },
+  {
+   "q": 0.15,
+   "real_band": 393,
+   "sim_band": 419,
+   "real_tips": [
+    316,
+    314
+   ],
+   "sim_tips": [
+    317,
+    313
+   ]
+  },
+  {
+   "q": 0.247,
+   "real_band": 395,
+   "sim_band": 421,
+   "real_tips": [
+    312,
+    313
+   ],
+   "sim_tips": [
+    313,
+    310
+   ]
+  },
+  {
+   "q": 0.14,
+   "real_band": 394,
+   "sim_band": 419,
+   "real_tips": [
+    316,
+    317
+   ],
+   "sim_tips": [
+    317,
+    313
+   ]
+  },
+  {
+   "q": 0.133,
+   "real_band": 394,
+   "sim_band": 421,
+   "real_tips": [
+    316,
+    317
+   ],
+   "sim_tips": [
+    318,
+    313
+   ]
+  },
+  {
+   "q": 0.225,
+   "real_band": 395,
+   "sim_band": 420,
+   "real_tips": [
+    313,
+    313
+   ],
+   "sim_tips": [
+    314,
+    310
+   ]
+  }
+ ]
+}

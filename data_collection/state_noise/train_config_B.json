@@ -1,7 +1,7 @@
 {
     "dataset": {
-        "repo_id": "local/pick-cube-lime-sim-250-board-3cam",
-        "root": "data_local/lerobot/pick-cube-lime-sim-250-board-3cam",
+        "repo_id": "local/pick-cube-topdown-25cm-500-3cam",
+        "root": "data_local/lerobot/pick-cube-topdown-25cm-500-3cam",
         "episodes": null,
         "image_transforms": {
             "enable": true,
@@ -192,13 +192,13 @@
         "scheduler_name": "cosine",
         "scheduler_warmup_steps": 500,
         "state_noise_std": [
-            0.06720460583554018,
-            0.03807757873170678,
-            0.30304356042112335,
-            0.02347253849700227,
-            0.040783244350757225,
-            0.03275237082645232,
-            0.03256051803443106,
+            0.07292080737946766,
+            0.029406583029871623,
+            0.7476857318050439,
+            0.019857447217217335,
+            0.034519100421215254,
+            0.03167237622202089,
+            0.032843595945252026,
             0.0,
             0.0,
             0.0,
@@ -227,8 +227,8 @@
         ]
     },
     "reward_model": null,
-    "output_dir": "checkpoints_train/pick-cube-lime-sim-250-board-3cam-heavyaug-sn1deg-drop10-dp",
-    "job_name": "pick_cube_lime_sim_250_board_3cam_heavyaug_sn1deg_drop10_dp",
+    "output_dir": "checkpoints_train/pick-cube-topdown-25cm-500-3cam-heavyaug-sn1deg-drop10-dp",
+    "job_name": "pick_cube_topdown_25cm_500_3cam_heavyaug_sn1deg_drop10_dp",
     "resume": false,
     "seed": 1000,
     "cudnn_deterministic": false,

@@ -1,0 +1,1486 @@
+[
+ {
+  "dataset": "pick-blue-cylinder-left-arm",
+  "ep": 0,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-08-30",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.364,
+   "gripper_r_joint1": 0.12
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 395,
+   "band_px": 29,
+   "tip_tops": [
+    308,
+    296
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    212,
+    314
+   ]
+  }
+ },
+ {
+  "dataset": "pick-blue-cylinder-left-arm",
+  "ep": 6,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-08-30",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.127,
+   "gripper_r_joint1": 0.275
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 394,
+   "band_px": 30,
+   "tip_tops": [
+    317,
+    236
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    212,
+    309
+   ]
+  }
+ },
+ {
+  "dataset": "pick-blue-cylinder-left-arm",
+  "ep": 12,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-08-30",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.126,
+   "gripper_r_joint1": 0.094
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 394,
+   "band_px": 30,
+   "tip_tops": [
+    317,
+    316
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    266,
+    316
+   ]
+  }
+ },
+ {
+  "dataset": "pick-blue-cylinder-left-arm",
+  "ep": 18,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-08-30",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.129,
+   "gripper_r_joint1": 0.087
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 394,
+   "band_px": 30,
+   "tip_tops": [
+    317,
+    264
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    214,
+    316
+   ]
+  }
+ },
+ {
+  "dataset": "pick-blue-cylinder-right-arm",
+  "ep": 0,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-08-30",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.143,
+   "gripper_r_joint1": 0.457
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 394,
+   "band_px": 30,
+   "tip_tops": [
+    316,
+    296
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    224,
+    304
+   ]
+  }
+ },
+ {
+  "dataset": "pick-blue-cylinder-right-arm",
+  "ep": 6,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-08-30",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.426,
+   "gripper_r_joint1": 0.264
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 394,
+   "band_px": 30,
+   "tip_tops": [
+    307,
+    280
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    212,
+    309
+   ]
+  }
+ },
+ {
+  "dataset": "pick-blue-cylinder-right-arm",
+  "ep": 13,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-08-30",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.129,
+   "gripper_r_joint1": 0.123
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 394,
+   "band_px": 30,
+   "tip_tops": [
+    316,
+    216
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    212,
+    314
+   ]
+  }
+ },
+ {
+  "dataset": "pick-blue-cylinder-right-arm",
+  "ep": 19,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-08-30",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.153,
+   "gripper_r_joint1": 0.264
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 394,
+   "band_px": 30,
+   "tip_tops": [
+    315,
+    280
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    240,
+    309
+   ]
+  }
+ },
+ {
+  "dataset": "blue-cylinder-handover",
+  "ep": 0,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-08-31",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.313,
+   "gripper_r_joint1": 0.385
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 394,
+   "band_px": 30,
+   "tip_tops": [
+    310,
+    286
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    232,
+    305
+   ]
+  }
+ },
+ {
+  "dataset": "blue-cylinder-handover",
+  "ep": 2,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-08-31",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.138,
+   "gripper_r_joint1": 0.104
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 394,
+   "band_px": 30,
+   "tip_tops": [
+    316,
+    224
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    212,
+    315
+   ]
+  }
+ },
+ {
+  "dataset": "blue-cylinder-handover",
+  "ep": 4,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-08-31",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.15,
+   "gripper_r_joint1": 0.242
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 393,
+   "band_px": 31,
+   "tip_tops": [
+    316,
+    314
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    248,
+    310
+   ]
+  }
+ },
+ {
+  "dataset": "blue-cylinder-handover",
+  "ep": 6,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-08-31",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.129,
+   "gripper_r_joint1": 0.095
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 394,
+   "band_px": 30,
+   "tip_tops": [
+    317,
+    212
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 391,
+   "band_px": 33,
+   "tip_tops": [
+    212,
+    316
+   ]
+  }
+ },
+ {
+  "dataset": "handover-play",
+  "ep": 0,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-09-03",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.278,
+   "gripper_r_joint1": 0.324
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 389,
+   "band_px": 35,
+   "tip_tops": [
+    311,
+    312
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    307,
+    307
+   ]
+  }
+ },
+ {
+  "dataset": "handover-play",
+  "ep": 10,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-09-03",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.44,
+   "gripper_r_joint1": 0.144
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 391,
+   "band_px": 33,
+   "tip_tops": [
+    336,
+    313
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    212,
+    314
+   ]
+  }
+ },
+ {
+  "dataset": "handover-play",
+  "ep": 20,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-09-03",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.026,
+   "gripper_r_joint1": 0.42
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 395,
+   "band_px": 29,
+   "tip_tops": [
+    321,
+    212
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 384,
+   "band_px": 40,
+   "tip_tops": [
+    316,
+    335
+   ]
+  }
+ },
+ {
+  "dataset": "handover-play",
+  "ep": 30,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-09-03",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.431,
+   "gripper_r_joint1": 0.008
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 364,
+   "band_px": 60,
+   "tip_tops": [
+    325,
+    288
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    319,
+    320
+   ]
+  }
+ },
+ {
+  "dataset": "move-soft-toy-left",
+  "ep": 0,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-09-02",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.247,
+   "gripper_r_joint1": 0.368
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 395,
+   "band_px": 29,
+   "tip_tops": [
+    312,
+    313
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    305,
+    306
+   ]
+  }
+ },
+ {
+  "dataset": "move-soft-toy-left",
+  "ep": 5,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-09-02",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.14,
+   "gripper_r_joint1": 0.232
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 395,
+   "band_px": 29,
+   "tip_tops": [
+    316,
+    317
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    310,
+    310
+   ]
+  }
+ },
+ {
+  "dataset": "move-soft-toy-left",
+  "ep": 10,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-09-02",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.14,
+   "gripper_r_joint1": 0.15
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 394,
+   "band_px": 30,
+   "tip_tops": [
+    316,
+    317
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    313,
+    313
+   ]
+  }
+ },
+ {
+  "dataset": "move-soft-toy-left",
+  "ep": 15,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-09-02",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.11,
+   "gripper_r_joint1": 0.075
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 395,
+   "band_px": 29,
+   "tip_tops": [
+    317,
+    318
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    316,
+    316
+   ]
+  }
+ },
+ {
+  "dataset": "put-blocks-in-bowl",
+  "ep": 0,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-08-29",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.133,
+   "gripper_r_joint1": 0.181
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 394,
+   "band_px": 30,
+   "tip_tops": [
+    316,
+    317
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    311,
+    312
+   ]
+  }
+ },
+ {
+  "dataset": "put-blocks-in-bowl",
+  "ep": 20,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-08-29",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.138,
+   "gripper_r_joint1": 0.178
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 394,
+   "band_px": 30,
+   "tip_tops": [
+    316,
+    317
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    312,
+    312
+   ]
+  }
+ },
+ {
+  "dataset": "put-blocks-in-bowl",
+  "ep": 39,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-08-29",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.225,
+   "gripper_r_joint1": 0.281
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 395,
+   "band_px": 29,
+   "tip_tops": [
+    313,
+    313
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    304,
+    308
+   ]
+  }
+ },
+ {
+  "dataset": "put-blocks-in-bowl",
+  "ep": 58,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-08-29",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.169,
+   "gripper_r_joint1": 0.141
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 394,
+   "band_px": 30,
+   "tip_tops": [
+    315,
+    315
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    313,
+    314
+   ]
+  }
+ },
+ {
+  "dataset": "put-bread-in-pan",
+  "ep": 0,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-09-03",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.19,
+   "gripper_r_joint1": 0.322
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 395,
+   "band_px": 29,
+   "tip_tops": [
+    314,
+    315
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    257,
+    212
+   ]
+  }
+ },
+ {
+  "dataset": "put-bread-in-pan",
+  "ep": 6,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-09-03",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.135,
+   "gripper_r_joint1": 0.291
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 395,
+   "band_px": 29,
+   "tip_tops": [
+    316,
+    317
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    283,
+    212
+   ]
+  }
+ },
+ {
+  "dataset": "put-bread-in-pan",
+  "ep": 12,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-09-03",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.236,
+   "gripper_r_joint1": 0.431
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 395,
+   "band_px": 29,
+   "tip_tops": [
+    313,
+    219
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    255,
+    212
+   ]
+  }
+ },
+ {
+  "dataset": "put-bread-in-pan",
+  "ep": 18,
+  "robot": "ffw_sg2_rev1",
+  "serial": "ffw-SNPR48A1025",
+  "date": "2026-09-03",
+  "mounts": {
+   "camera_l_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "camera_r_joint": "0.108236 -0.021 -0.062552 | -1.57079632679 1.66678943569 0",
+   "gripper_l_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359",
+   "gripper_r_joint": "0 0 -0.078 | 0 3.14159265359 3.14159265359"
+  },
+  "q": {
+   "gripper_l_joint1": 0.132,
+   "gripper_r_joint1": 0.407
+  },
+  "cam_left_wrist_K": [
+   217.1,
+   216.8,
+   212.3,
+   117.3
+  ],
+  "cam_left_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 395,
+   "band_px": 29,
+   "tip_tops": [
+    316,
+    225
+   ]
+  },
+  "cam_right_wrist_K": [
+   217.1,
+   216.8,
+   215.0,
+   120.8
+  ],
+  "cam_right_wrist": {
+   "size": [
+    240,
+    424
+   ],
+   "band_top": 390,
+   "band_px": 34,
+   "tip_tops": [
+    248,
+    212
+   ]
+  }
+ }
+]

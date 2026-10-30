@@ -11,7 +11,9 @@ What you get:
   set_arm_targets / set_gripper_targets / step()
   cube_pose_env(), cube_lift(), gripper_joint1(side), table_top_z
 """
+import dataclasses
 import math
+import json
 import os
 import sys
 
@@ -29,9 +31,48 @@ from sim_cameras import WRIST_CAMERAS, HEAD_CAMERA, add_head_camera, rod_rot_wit
 from collect_config import BoardConfig, CubeConfig, SceneConfig
 from hole_block import HoleBlockCfg
 
+_REAL_GRIPPER = os.path.join(os.path.dirname(os.path.realpath(__file__)), "real_gripper")
+REAL_GRIPPER_USD = {"bg2_pads": os.path.join(_REAL_GRIPPER, "FFW_BG2_rev1_pads.usda"),   # make_pad_layer.py
+                    "sg2": os.path.join(_REAL_GRIPPER, "FFW_SG2_rigid_mimic.usda"),
+                    "sg2_pads": os.path.join(_REAL_GRIPPER, "FFW_SG2_rev1_pads.usda"),
+                    "sg2_cad": os.path.join(_REAL_GRIPPER, "cad", "FFW_SG2_cad_gripper.usda")}   # cad/make_cad_layer.py
+# BG2 prim paths (as in sim_cameras.py) -> SG2: the articulation is ffw_sg2_follower and the links sit directly under it
+SG2_PATHS = (("/Robot/ffw_bg2_follower/left_arm/", "/Robot/ffw_sg2_follower/"),
+             ("/Robot/ffw_bg2_follower/right_arm/", "/Robot/ffw_sg2_follower/"),
+             ("/Robot/ffw_bg2_follower/head/", "/Robot/ffw_sg2_follower/"))
 STATE_DIM = 22  # 19 joints + linear_x, linear_y, angular_z (always zero)
 ACTION_JOINTS = ([f"arm_l_joint{i + 1}" for i in range(7)] + ["gripper_l_joint1"]
                  + [f"arm_r_joint{i + 1}" for i in range(7)] + ["gripper_r_joint1"])
+
+
+def sg2_path(path):
+    for bg2, sg2 in SG2_PATHS:
+        path = path.replace(bg2, sg2)
+    return path
+
+
+def use_sg2(env_cfg, scene: SceneConfig):
+    """Swap the env's BG2 for the real robot's model, FFW_SG2 (ffw_sg2_follower), keeping everything the BG2 env sets
+    up: the yaml start pose, rigid mimic gripper (only joint1 driven), gripper armature, gravity off and a fixed base
+    (the SG2 stands on its swerve wheels, which stay at 0). Arms, grippers, head and lift share joint names and gains with
+    BG2; the SG2 arm column sits 2.5 cm further back on the base (analysis/probe_usd_layout.py)."""
+    from cyclo_lab.assets.robots.FFW_SG2 import FFW_SG2_CFG, SG2_SWERVE_STEERING_JOINTS, SG2_SWERVE_WHEEL_JOINTS
+    bg2 = env_cfg.scene.robot
+    spawn = FFW_SG2_CFG.spawn.replace(
+        usd_path=REAL_GRIPPER_USD["sg2_cad" if scene.cad_gripper else "sg2_pads" if scene.rev1_pads else "sg2"],
+        rigid_props=FFW_SG2_CFG.spawn.rigid_props.replace(disable_gravity=bg2.spawn.rigid_props.disable_gravity),
+        articulation_props=FFW_SG2_CFG.spawn.articulation_props.replace(fix_root_link=True),
+        activate_contact_sensors=bg2.spawn.activate_contact_sensors)
+    joint_pos = {**bg2.init_state.joint_pos, **dict.fromkeys(SG2_SWERVE_STEERING_JOINTS + SG2_SWERVE_WHEEL_JOINTS, 0.0)}
+    actuators = {**FFW_SG2_CFG.actuators, **{n: bg2.actuators[n] for n in ("gripper_master", "gripper_slave")}}
+    if scene.cad_gripper:   # the CAD layer adds the outer bars' mimic joints 5/6 (real_gripper/cad/make_cad_layer.py)
+        actuators["gripper_slave"] = actuators["gripper_slave"].replace(
+            joint_names_expr=["gripper_l_joint[2-6]", "gripper_r_joint[2-6]"])
+    env_cfg.scene.robot = FFW_SG2_CFG.replace(prim_path=bg2.prim_path, spawn=spawn, actuators=actuators,
+                                              init_state=bg2.init_state.replace(joint_pos=joint_pos))
+    for name in ("left_wrist_cam", "right_wrist_cam"):
+        cam = getattr(env_cfg.scene, name)
+        cam.prim_path = sg2_path(cam.prim_path)
 
 
 def cube_cfg(cube: CubeConfig) -> RigidObjectCfg:
@@ -100,15 +141,36 @@ class PickCubeScene:
     def __init__(self, num_envs, device, cube: CubeConfig = CubeConfig(), scene: SceneConfig = SceneConfig(),
                  task="Cyclo-Reach-FFW-BG2-v0", cfg_hook=None):
         """cfg_hook: optional callable(env_cfg) applied just before the env is built (e.g. to add an extra camera)."""
+        calib = None
+        if scene.wrist_calib:   # per-camera mount corrections fitted from the real recordings
+            calib = {f"{side}_wrist_cam": json.load(open(os.path.join(scene.wrist_calib, f"{side}.json")))
+                     for side in ("left", "right")}
         env_cfg = build_env_cfg(num_envs, device, wrist_rot90=scene.wrist_rot90, wrist_yaw_deg=scene.wrist_yaw_deg,
-                                gripper_armature=scene.gripper_armature, task=task, env_spacing=scene.env_spacing)
+                                gripper_armature=scene.gripper_armature, task=task, env_spacing=scene.env_spacing,
+                                wrist_calib=calib)
         env_cfg.scene.rod = None
+        if scene.robot == "sg2":
+            use_sg2(env_cfg, scene)
+        elif scene.rev1_pads:   # the real gripper's fingertip pads (real_gripper/make_pad_layer.py)
+            robot = env_cfg.scene.robot
+            env_cfg.scene.robot = robot.replace(spawn=robot.spawn.replace(usd_path=REAL_GRIPPER_USD["bg2_pads"]))
+        board = scene.board
+        if scene.table_raise:  # table, board/tape and the block's drop height up together
+            dz, table = scene.table_raise, env_cfg.scene.table
+            x, y, z = table.init_state.pos
+            env_cfg.scene.table = table.replace(init_state=table.init_state.replace(pos=(x, y, z + dz)))
+            cube = dataclasses.replace(cube, spawn_z=cube.spawn_z + dz)
+            if board is not None:
+                board = dataclasses.replace(board, base_z=board.base_z + dz,
+                                            patch_profile=tuple((py, pz + dz) for py, pz in board.patch_profile))
         env_cfg.scene.cube = cube_cfg(cube)
-        if scene.board is not None:
-            for name, c in board_cfgs(scene.board).items():
+        if board is not None:
+            for name, c in board_cfgs(board).items():
                 setattr(env_cfg.scene, name, c)
         if scene.head_camera:
             add_head_camera(env_cfg.scene)
+            if scene.robot == "sg2":
+                env_cfg.scene.head_cam.prim_path = sg2_path(env_cfg.scene.head_cam.prim_path)
         if cfg_hook is not None:
             cfg_hook(env_cfg)
         self.cfg, self.cube_cfg, self.scene_cfg = env_cfg, cube, scene
@@ -147,9 +209,9 @@ class PickCubeScene:
                 self.randomizers["lights"] = LightRandomizer(paths, scene.light_rand, self.device)
         if scene.camera_rand is not None:
             from scene_rand import CameraRandomizer
-            cams = {c["name"]: (c["prim_path"], "wrist") for c in WRIST_CAMERAS.values()}
+            cams = {c["name"]: (getattr(env_cfg.scene, c["name"]).prim_path, "wrist") for c in WRIST_CAMERAS.values()}
             if scene.head_camera:
-                cams[HEAD_CAMERA["name"]] = (HEAD_CAMERA["prim_path"], "head")
+                cams[HEAD_CAMERA["name"]] = (env_cfg.scene.head_cam.prim_path, "head")
             self.randomizers["cameras"] = CameraRandomizer(paths, cams, scene.camera_rand, self.device)
         if scene.cube_rand is not None:
             from scene_rand import CubeLookRandomizer

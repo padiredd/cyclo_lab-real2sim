@@ -39,10 +39,14 @@ class GraspConfig:
     """How the hand approaches the cube. Angles from the real demos (10th-90th percentile): approach tilted 12-31 deg
     from vertical, pointing forward and toward the robot's centre (azimuth -83..-8 deg), fingers closing along the
     robot's left-right axis."""
-    tilt_deg: tuple = (12.0, 31.0)        # angle of the approach axis from vertical, sampled uniformly
-    azimuth_deg: tuple = (-70.0, -10.0)   # direction of the approach axis' horizontal part (0 = +x, forward)
+    # 2026-10-30 (user): approach straight down and grasp the block at half height. Before: tilt 12-31 deg and azimuth
+    # -70..-10 deg from the real demos, pad tips 1 cm below the block centre.
+    tilt_deg: tuple = (0.0, 0.0)          # angle of the approach axis from vertical, sampled uniformly (0 = top-down)
+    azimuth_deg: tuple = (0.0, 0.0)       # direction of the approach axis' horizontal part (0 = +x, forward); unused at tilt 0
     closing_axis_world: tuple = (0.0, 1.0, 0.0)  # the cube face axis closest to this becomes the closing axis
-    pad_tip_below_centre: float = 0.01    # m; the finger-pad tips end this far below the cube centre at the grasp
+    pad_tip_below_centre: float = -0.005  # m; the finger-pad tips end this far below the cube centre at the grasp
+                                          # (-0.005 = fingertips 0.5 cm above the block's half height, user 2026-10-30;
+                                          # 0 = at half height; the old 0.01 put them 1 cm off the table)
     table_clearance: float = 0.005        # m; the grasp is raised if needed so the LOWER pad tip (a tilted approach
                                           # puts one pad lower than the other) stays this far above the table
     pregrasp_dist: float = 0.08           # m back from the grasp point along the approach axis
@@ -152,7 +156,7 @@ class LightRandConfig:
 class CameraRandConfig:
     """Camera mount and lens per episode (scene_rand.CameraRandomizer): every camera's pose relative to its link is moved
     by a uniform +- pos_m per axis and turned by a uniform +- rot_deg about each of its own axes, and its field of view is
-    scaled by 1 +- fov_scale. Our mounts are hand-calibrated (wrist yaw -4.5 deg), so the real ones are off by about this
+    scaled by 1 +- fov_scale. Our mounts are the ROBOTIS URDF ones (wrist yaw 0 since 2026-10-30), so the real ones are off by about this
     much; the training-time 2D affine cannot change what a camera sees past an edge. p_nominal keeps the calibrated pose."""
     p_nominal: float = 0.2
     wrist_pos_m: float = 0.005
@@ -192,7 +196,8 @@ class TrajectoryRandConfig:
 class SceneConfig:
     fps: int = 15                  # control and recording rate, as in the real data
     wrist_rot90: int = 1           # wrist images rotated to portrait 424x240 like the real recordings
-    wrist_yaw_deg: float = -4.5    # wrist camera mount calibration (see scripts/scripts/lib/sim_cameras.py)
+    wrist_yaw_deg: float = 0.0     # 0 = exactly the ROBOTIS URDF mount (2026-10-30, user); -4.5 was the old tweak
+    wrist_calib: str | None = None  # dir with left.json/right.json from real_gripper/analysis/calibrate_wrist_cam.py
     gripper_armature: float = 0.01
     head_camera: bool = True       # also record the 672x376 head camera
     env_spacing: float = 10.0      # m between parallel envs (no neighbour visible in any camera)
@@ -204,6 +209,20 @@ class SceneConfig:
     light_rand: LightRandConfig | None = None       # randomized lights (--rand_lights); None = nominal
     camera_rand: CameraRandConfig | None = None     # jittered camera mounts and FOV (--rand_cameras); None = calibrated
     cube_rand: CubeRandConfig | None = None         # jittered block colour (--rand_cube); None = nominal lime
+    robot: str = "bg2"             # "bg2" = the env's FFW_BG2; "sg2" = FFW_SG2, the real robot's model (--robot sg2)
+    rev1_pads: bool = False        # RH-P12-RN(A) Rev 1 fingertip pads on the fingers (--rev1_pads, real_gripper/)
+    cad_gripper: bool = False      # SG2 only: ROBOTIS's RH-P12-RN CAD as the gripper visuals (real_gripper/cad/)
+    table_raise: float = 0.0       # m the table, board and block go up (--table_29in: TABLE_29IN_RAISE)
+
+
+# The sim table top (where objects rest) is at 0.7256 m; the real table is 29 in = 0.7366 m (user, 2026-10-29).
+TABLE_29IN_RAISE = 0.011
+SCANNED_TABLE_TOP = 0.7256      # m, the env's scanned table top (BG2 scene); raises are relative to it
+
+
+def table_raise_for_inches(height_in):
+    """Table-top raise (m) that puts the top at height_in inches (29.25 in = 0.7430 m, user 2026-10-30)."""
+    return round(height_in * 0.0254 - SCANNED_TABLE_TOP, 4)
 
 
 @dataclass

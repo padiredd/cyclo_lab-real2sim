@@ -22,6 +22,8 @@ Solver (per tick)
      arm_l_joint2's 0 rad limit and drifts sideways.
 Import only after the Isaac Sim app is launched.
 """
+import os
+
 import torch
 
 import isaaclab.utils.math as mu
@@ -41,8 +43,12 @@ class ArmIK:
         self.joint_names = [f"arm_{side}_joint{i + 1}" for i in range(7)]
         self.joint_ids = robot.find_joints(self.joint_names, preserve_order=True)[0]
         self.body_id = robot.find_bodies(f"arm_{side}_link7")[0][0]
-        self.tip_ids = robot.find_bodies([f"gripper_{side}_rh_p12_rn_l2", f"gripper_{side}_rh_p12_rn_r2"],
-                                         preserve_order=True)[0]
+        # FFW_SG2's USD names the two fingers the other way round from FFW_BG2's (same geometry, mirrored). Keep BG2's
+        # physical order so the TCP frame (closing axis = first -> second finger), and with it every grasp orientation
+        # and wrist joint motion, is the same on both robots; with the names taken literally the SG2 TCP frame is turned
+        # 180 deg about the approach axis and the IK rolls arm joint5 by ~pi to grasp.
+        tips = ("r2", "l2") if "SG2" in os.path.basename(robot.cfg.spawn.usd_path) else ("l2", "r2")
+        self.tip_ids = robot.find_bodies([f"gripper_{side}_rh_p12_rn_{t}" for t in tips], preserve_order=True)[0]
         # PhysX Jacobian indexing: a fixed-base articulation has no root entry (body index shifts by one) and no
         # 6 base DoFs in the joint columns.
         fixed = robot.is_fixed_base

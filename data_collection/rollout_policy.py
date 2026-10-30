@@ -30,8 +30,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "scripts", "scripts", "lib"))
 
 from isaaclab.app import AppLauncher
 
-from collect_config import (BoardConfig, CameraRandConfig, CollectConfig, CubeRandConfig, LightRandConfig,
-                            SurroundingsConfig, TableRandConfig)
+from collect_config import (table_raise_for_inches, BoardConfig, CameraRandConfig, CollectConfig, CubeRandConfig, LightRandConfig,
+                            SurroundingsConfig, TABLE_29IN_RAISE, TableRandConfig)
 
 parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
 parser.add_argument("--checkpoint", required=True, help="LeRobot pretrained_model directory.")
@@ -48,6 +48,18 @@ parser.add_argument("--centre", type=float, nargs=2, help="Override the block ce
 parser.add_argument("--jitter", type=float, help="Override the +- position jitter (m).")
 parser.add_argument("--no_video", action="store_true")
 parser.add_argument("--board", action="store_true", help="Add the foam board on the table's far edge (BoardConfig).")
+parser.add_argument("--robot", choices=("bg2", "sg2"), default="bg2",
+                    help="Robot model: the env's FFW_BG2 or FFW_SG2, the real robot (real_gripper/).")
+parser.add_argument("--rev1_pads", action="store_true",
+                    help="RH-P12-RN(A) Rev 1 fingertip pads on the fingers, as on the real gripper (real_gripper/).")
+parser.add_argument("--table_29in", action="store_true",
+                    help="Raise the table, board and block 1.1 cm so the table top is 29 in, as the real table.")
+parser.add_argument("--table_in", type=float, default=None,
+                    help="Table-top height in inches (e.g. 29.25); raises the table, board and block accordingly.")
+parser.add_argument("--cad_gripper", action="store_true",
+                    help="With --robot sg2: ROBOTIS's RH-P12-RN CAD gripper visuals (real_gripper/cad/).")
+parser.add_argument("--wrist_calib", type=str, default=None,
+                    help="Dir with left.json/right.json wrist camera corrections (real_gripper/analysis/wrist_calib).")
 parser.add_argument("--area", type=float, nargs=4, metavar=("X0", "X1", "Y0", "Y1"),
                     help="Place the block uniformly over this rectangle (m, env frame) instead of centre +- jitter.")
 parser.add_argument("--dr", action="store_true",
@@ -157,6 +169,12 @@ def main():
     if args.centre: cfg.sampling.centre = tuple(args.centre)
     if args.jitter is not None: cfg.sampling.jitter = args.jitter
     if args.board: cfg.scene.board = BoardConfig()
+    cfg.scene.robot = args.robot
+    if args.rev1_pads: cfg.scene.rev1_pads = True
+    if args.table_29in: cfg.scene.table_raise = TABLE_29IN_RAISE
+    if args.table_in is not None: cfg.scene.table_raise = table_raise_for_inches(args.table_in)
+    if args.cad_gripper: cfg.scene.cad_gripper = True
+    if args.wrist_calib: cfg.scene.wrist_calib = os.path.abspath(args.wrist_calib)
     if args.area: cfg.sampling.area = tuple(args.area)
     if args.dr:
         cfg.scene.surroundings = SurroundingsConfig(texture_split=args.dr_split)

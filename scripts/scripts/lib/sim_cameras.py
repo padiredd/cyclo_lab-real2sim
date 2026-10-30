@@ -39,13 +39,16 @@ def _quat_mul(q1, q2):
     )
 
 
-def wrist_cam_offset(wrist_yaw_deg):
+def wrist_cam_offset(wrist_yaw_deg, calib=None):
     """Mount pose = camera_l/r_link, identical in FFW_SG2.usd and ai_worker's ffw_sg2_follower.urdf, turned by
-    wrist_yaw_deg about camera_link's z axis (positive = away from the gripper)."""
+    wrist_yaw_deg about camera_link's z axis (positive = away from the gripper). calib (optional) = the per-camera
+    correction fitted from the real recordings (data_collection/real_gripper/analysis/calibrate_wrist_cam.py):
+    {"offset_pos": translation in the camera_link frame, "offset_rot": correction * opengl base rotation}."""
     yaw = math.radians(-wrist_yaw_deg) / 2
+    base = tuple(calib["offset_rot"]) if calib else (0.5, 0.5, -0.5, -0.5)
     return CameraCfg.OffsetCfg(
-        pos=(0.0, 0.0, 0.0),
-        rot=_quat_mul((math.cos(yaw), 0.0, 0.0, math.sin(yaw)), (0.5, 0.5, -0.5, -0.5)),
+        pos=tuple(calib["offset_pos"]) if calib else (0.0, 0.0, 0.0),
+        rot=_quat_mul((math.cos(yaw), 0.0, 0.0, math.sin(yaw)), base),
         convention="opengl",
     )
 
@@ -53,10 +56,12 @@ def wrist_cam_offset(wrist_yaw_deg):
 # The USD/URDF mount puts the gripper ~31 deg off-axis along the image's horizontal axis. A landscape render (87 deg
 # across) rotated to portrait 424x240 (--wrist_rot90 1) puts it along the bottom edge as in the real wrist videos;
 # those show a bit more gripper (fingertips ~110 px up, the gripper body as a band along the bottom), which a 4.5 deg
-# turn toward the gripper reproduces (--wrist_yaw_deg -4.5). Aperture is picked per render orientation so the
+# turn toward the gripper reproduced (the old --wrist_yaw_deg -4.5; since 2026-10-30 the default is 0 = exactly the ROBOTIS mount). Aperture is picked per render orientation so the
 # horizontal FOV is 87 deg for landscape and 58 deg for portrait (focal length 10.4 as in FFW_SG2.usd).
-WRIST_CAM_APERTURE_LANDSCAPE = 19.738462  # 87 deg
-WRIST_CAM_APERTURE_PORTRAIT = 11.529628  # 58 deg
+# Apertures give the real D405 colour calibration's focal length (camera_info: fx 217.07 px over 424 px, fy 216.79 over
+# 240 px; 2026-10-30, was 87/58 deg = 223 px, a 3 % zoom that hid part of the gripper housing in the wrist view).
+WRIST_CAM_APERTURE_LANDSCAPE = 20.311881  # 424 px * 10.4 / 217.07 -> 88.8 deg
+WRIST_CAM_APERTURE_PORTRAIT = 11.513355  # 240 px * 10.4 / 216.79 -> 58.0 deg
 # Head camera (ZED Mini, left lens), recorded for viewing only; the policy does not use it.
 HEAD_CAMERA = dict(
     name="head_cam",
@@ -70,7 +75,8 @@ HEAD_CAMERA = dict(
 )
 
 
-def add_wrist_cameras(scene_cfg, render_h, render_w, wrist_yaw_deg, data_types=("rgb",)):
+def add_wrist_cameras(scene_cfg, render_h, render_w, wrist_yaw_deg, data_types=("rgb",), calib=None):
+    """calib: optional {camera name: correction dict} (see wrist_cam_offset)."""
     for cam in WRIST_CAMERAS.values():
         setattr(scene_cfg, cam["name"], CameraCfg(
             prim_path=cam["prim_path"],
@@ -87,7 +93,7 @@ def add_wrist_cameras(scene_cfg, render_h, render_w, wrist_yaw_deg, data_types=(
                 focus_distance=400.0,
                 clipping_range=(0.01, 100.0),
             ),
-            offset=wrist_cam_offset(wrist_yaw_deg),
+            offset=wrist_cam_offset(wrist_yaw_deg, (calib or {}).get(cam["name"])),
         ))
 
 

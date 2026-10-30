@@ -9,7 +9,7 @@ def sample_cube_poses(n, scene, cfg, side, gen, device):
     the hand there)."""
     s = cfg.sampling
     shoulder = scene.shoulder_pos_env(side)
-    cube_z = cfg.cube.spawn_z - 0.01  # resting height, close enough for a reach check
+    cube_z = cfg.cube.spawn_z + cfg.scene.table_raise - 0.01  # resting height, close enough for a reach check
     out = torch.zeros(n, 3, device=device)
     todo = torch.ones(n, dtype=torch.bool, device=device)
     for _ in range(100):

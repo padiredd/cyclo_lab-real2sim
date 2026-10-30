@@ -151,7 +151,7 @@ def _quat_mul(q1, q2):
 
 # Wrist cameras as in rollout_diffusion_policy.py's defaults: URDF mount, landscape 87 deg render rotated to portrait
 # 424x240 with the gripper at the bottom (rot90 k=1), turned 4.5 deg toward the gripper.
-WRIST_YAW_DEG = -4.5
+WRIST_YAW_DEG = 0.0   # exactly the ROBOTIS URDF mount (2026-10-30)
 _yaw = math.radians(-WRIST_YAW_DEG) / 2
 WRIST_CAM_OFFSET = CameraCfg.OffsetCfg(
     pos=(0.0, 0.0, 0.0),

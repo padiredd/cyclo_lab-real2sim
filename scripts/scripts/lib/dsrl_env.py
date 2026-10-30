@@ -53,7 +53,7 @@ class TrainRandomization:
     light_scale: tuple | None = (0.6, 1.4)  # x all light intensities; re-drawn once every num_envs resets
 
 
-def build_env_cfg(num_envs, device, wrist_rot90=1, wrist_yaw_deg=-4.5, gripper_armature=0.01,
+def build_env_cfg(num_envs, device, wrist_rot90=1, wrist_yaw_deg=0.0, gripper_armature=0.01, wrist_calib=None,
                   variation=SceneVariation(), task="Cyclo-Reach-FFW-BG2-v0", img_hw=(424, 240), joint_pos=None,
                   env_spacing=10.0):
     """The env config shared by the rod-pick eval/training envs and the block-pick demo collector (block_pick_env.py):
@@ -110,14 +110,14 @@ def build_env_cfg(num_envs, device, wrist_rot90=1, wrist_yaw_deg=-4.5, gripper_a
             asset_name="robot", joint_names=[f"gripper_{side}_joint[1-4]"], scale=1.0, use_default_offset=False))
     img_h, img_w = img_hw
     render_h, render_w = (img_w, img_h) if wrist_rot90 % 2 else (img_h, img_w)
-    add_wrist_cameras(env_cfg.scene, render_h, render_w, wrist_yaw_deg)
+    add_wrist_cameras(env_cfg.scene, render_h, render_w, wrist_yaw_deg, calib=wrist_calib)
     for term in vars(env_cfg.commands).values():
         if hasattr(term, "debug_vis"):
             term.debug_vis = False
     return env_cfg
 
 
-def make_env(num_envs, device, wrist_rot90=1, wrist_yaw_deg=-4.5, gripper_armature=0.01, gripper_max=1.10,
+def make_env(num_envs, device, wrist_rot90=1, wrist_yaw_deg=0.0, gripper_armature=0.01, gripper_max=1.10,
              variation=SceneVariation(), randomization=None, task="Cyclo-Reach-FFW-BG2-v0", img_hw=(424, 240),
              joint_pos=None, env_spacing=10.0):
     """Batched rod-pick env (see build_env_cfg for the shared config and PickEnv for the episode logic)."""
