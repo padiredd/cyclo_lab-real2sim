@@ -70,3 +70,21 @@ tests/
 # Docker history
 .isaac-lab-docker-history
 third_party/
+
+# ---- real2sim (our code). Data, checkpoints and generated outputs are never committed.
+/data_local/
+/checkpoints/
+/checkpoints_train/
+/rollouts/
+/logs/
+/reports/
+/real2sim/infra/lerobot-cyclo/
+/real2sim/**/*.mp4
+/real2sim/**/*.gif
+/real2sim/**/*.npz
+/real2sim/**/*.png
+/real2sim/**/*.jpg
+/real2sim/**/*.jpeg
+/real2sim/**/*.html
+/real2sim/**/*.pdf
+# the generic **/runs/* and **/logs/* rules above also apply inside real2sim/

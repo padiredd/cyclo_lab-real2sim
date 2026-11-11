@@ -1,0 +1,11 @@
+# Lint config for real2sim (run from the repo root: ruff check real2sim). Errors only: unused / undefined names, syntax.
+line-length = 120
+extend-exclude = ["infra/lerobot-cyclo"]
+
+[lint]
+select = ["F", "E9"]
+
+[lint.per-file-ignores]
+# CaP programs run in a sandbox that provides np and math (real2sim/common/cap/program.py). They are versioned
+# artifacts: collectors store each program's sha256 in the dataset, so they are kept byte-identical (no lint fixes).
+"**/programs/*.py" = ["F821", "F841"]

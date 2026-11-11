@@ -1,0 +1,224 @@
+diff --git a/src/lerobot/configs/default.py b/src/lerobot/configs/default.py
+index 38991a66..ed8a5a28 100644
+--- a/src/lerobot/configs/default.py
++++ b/src/lerobot/configs/default.py
+@@ -46,12 +46,19 @@ class DatasetConfig:
+     streaming: bool = False
+     # Fraction of episodes held out per task for offline evaluation (0.0 = disabled).
+     eval_split: float = 0.0
++    # Co-training (cyclo_lab 2026-11-01): when cotrain_alpha is set, each training sample comes from episodes with index
++    # >= cotrain_split_episode (e.g. real demos appended after sim) with probability cotrain_alpha, else from the rest
++    # (datasets.sampler.CotrainMixSampler). None = the default uniform EpisodeAwareSampler.
++    cotrain_alpha: float | None = None
++    cotrain_split_episode: int | None = None
+ 
+     def __post_init__(self) -> None:
+         if self.depth_output_unit not in (DEPTH_METER_UNIT, DEPTH_MILLIMETER_UNIT):
+             raise ValueError(
+                 f"depth_output_unit must be '{DEPTH_METER_UNIT}' or '{DEPTH_MILLIMETER_UNIT}', got {self.depth_output_unit!r}"
+             )
++        if (self.cotrain_alpha is None) != (self.cotrain_split_episode is None):
++            raise ValueError("cotrain_alpha and cotrain_split_episode must be set together")
+         if not (0.0 <= self.eval_split < 1.0):
+             raise ValueError(f"eval_split must be in [0.0, 1.0), got {self.eval_split}")
+         if self.episodes is not None:
+diff --git a/src/lerobot/datasets/__init__.py b/src/lerobot/datasets/__init__.py
+index 7715a115..1e79d687 100644
+--- a/src/lerobot/datasets/__init__.py
++++ b/src/lerobot/datasets/__init__.py
+@@ -50,7 +50,7 @@ from .lerobot_dataset import LeRobotDataset
+ from .multi_dataset import MultiLeRobotDataset
+ from .pipeline_features import aggregate_pipeline_dataset_features, create_initial_features
+ from .pyav_utils import check_video_encoder_parameters_pyav, detect_available_encoders_pyav
+-from .sampler import EpisodeAwareSampler, compute_sampler_state
++from .sampler import CotrainMixSampler, EpisodeAwareSampler, compute_sampler_state
+ from .streaming_dataset import StreamingLeRobotDataset
+ from .utils import DEFAULT_EPISODES_PATH, create_lerobot_dataset_card
+ from .video_utils import VideoEncodingManager
+@@ -64,6 +64,7 @@ __all__ = [
+     "DEFAULT_EPISODES_PATH",
+     "DEFAULT_QUANTILES",
+     "EVENT_ONLY_STYLES",
++    "CotrainMixSampler",
+     "EpisodeAwareSampler",
+     "LANGUAGE_EVENTS",
+     "LANGUAGE_PERSISTENT",
+diff --git a/src/lerobot/datasets/sampler.py b/src/lerobot/datasets/sampler.py
+index aee6ce46..6f3c5ab6 100644
+--- a/src/lerobot/datasets/sampler.py
++++ b/src/lerobot/datasets/sampler.py
+@@ -179,3 +179,64 @@ def compute_sampler_state(step: int, num_frames: int, batch_size: int, num_proce
+     epoch, batches_into_epoch = divmod(step, batches_per_epoch)
+     start_index = min(batches_into_epoch * batch_size * num_processes, num_frames)
+     return {"epoch": epoch, "start_index": start_index}
++
++
++class CotrainMixSampler:
++    """Two-pool co-training sampler (cyclo_lab, 2026-11-01): every drawn sample comes from pool A with probability
++    `alpha`, else from pool B, uniformly over that pool's valid frames (with replacement), whatever the pool sizes.
++    Used for real/sim co-training on one merged dataset: pool A = episodes with index >= `split_episode` (real),
++    pool B = the rest (sim). An epoch is `len(dataset)` draws. Same interface as `EpisodeAwareSampler` (deterministic in
++    (seed, epoch), `state_dict` / `load_state_dict` / `set_epoch`), so resume works the same way.
++    """
++
++    def __init__(self, dataset_from_indices, dataset_to_indices, split_episode: int, alpha: float,
++                 drop_n_last_frames: int = 0, seed: int = 0, absolute_to_relative_idx=None):
++        if not 0.0 <= alpha <= 1.0:
++            raise ValueError(f"alpha must be in [0, 1], got {alpha}")
++        n = len(dataset_from_indices)
++        if not 0 < split_episode < n:
++            raise ValueError(f"split_episode must be in (0, {n}), got {split_episode}")
++        common = dict(drop_n_last_frames=drop_n_last_frames, shuffle=False, seed=seed,
++                      absolute_to_relative_idx=absolute_to_relative_idx)
++        self.pool_a = EpisodeAwareSampler(dataset_from_indices, dataset_to_indices,
++                                          episode_indices_to_use=list(range(split_episode, n)), **common)
++        self.pool_b = EpisodeAwareSampler(dataset_from_indices, dataset_to_indices,
++                                          episode_indices_to_use=list(range(split_episode)), **common)
++        self.alpha = alpha
++        self.seed = seed
++        self._num_draws = len(self.pool_a) + len(self.pool_b)
++        self._epoch = 0
++        self._start_index = 0
++        logger.info("CotrainMixSampler: pool A (episodes >= %d) %d frames, p=%.3f | pool B %d frames, p=%.3f",
++                    split_episode, len(self.pool_a), alpha, len(self.pool_b), 1 - alpha)
++
++    def set_epoch(self, epoch: int) -> None:
++        self._epoch = epoch
++
++    def state_dict(self) -> dict:
++        return {"epoch": self._epoch, "start_index": self._start_index}
++
++    def load_state_dict(self, state: dict) -> None:
++        self._epoch = state["epoch"]
++        self._start_index = state["start_index"]
++
++    def __iter__(self) -> Iterator[int]:
++        epoch, start = self._epoch, self._start_index
++        self._epoch += 1
++        self._start_index = 0
++        return self._iter_epoch(epoch, start)
++
++    def _iter_epoch(self, epoch: int, start: int) -> Iterator[int]:
++        g = self.pool_a._epoch_generator(epoch)
++        n = self._num_draws
++        from_a = torch.rand(n, generator=g) < self.alpha
++        pos_a = torch.randint(len(self.pool_a), (n,), generator=g)
++        pos_b = torch.randint(len(self.pool_b), (n,), generator=g)
++        for k in range(start, n):
++            if from_a[k]:
++                yield self.pool_a._frame_index(int(pos_a[k]))
++            else:
++                yield self.pool_b._frame_index(int(pos_b[k]))
++
++    def __len__(self) -> int:
++        return self._num_draws
+diff --git a/src/lerobot/policies/diffusion/configuration_diffusion.py b/src/lerobot/policies/diffusion/configuration_diffusion.py
+index ed04ab54..b7283212 100644
+--- a/src/lerobot/policies/diffusion/configuration_diffusion.py
++++ b/src/lerobot/policies/diffusion/configuration_diffusion.py
+@@ -152,6 +152,13 @@ class DiffusionConfig(PreTrainedConfig):
+     # Loss computation
+     do_mask_loss_for_padding: bool = False
+ 
++    # Proprioception augmentation, applied in training only (forward() with self.training).
++    # `state_noise_std`: one Gaussian std per observation.state dim, in normalised units (empty = off).
++    # `state_dropout_dims` of a sample are set to 0 (normalised mid-range) with probability `state_dropout_prob`.
++    state_noise_std: list[float] = field(default_factory=list)
++    state_dropout_prob: float = 0.0
++    state_dropout_dims: list[int] = field(default_factory=list)
++
+     # Training presets
+     optimizer_lr: float = 1e-4
+     optimizer_betas: tuple = (0.95, 0.999)
+diff --git a/src/lerobot/policies/diffusion/modeling_diffusion.py b/src/lerobot/policies/diffusion/modeling_diffusion.py
+index 8758a7e2..46e1cf78 100644
+--- a/src/lerobot/policies/diffusion/modeling_diffusion.py
++++ b/src/lerobot/policies/diffusion/modeling_diffusion.py
+@@ -161,6 +161,8 @@ class DiffusionPolicy(PreTrainedPolicy):
+ 
+     def forward(self, batch: dict[str, Tensor]) -> tuple[Tensor, None]:
+         """Run the batch through the model and compute the loss for training or validation."""
++        if self.training:
++            batch = self._augment_state(batch)
+         if self.config.image_features:
+             batch = dict(batch)  # shallow copy so that adding a key doesn't modify the original
+             for key in self.config.image_features:
+@@ -171,6 +173,27 @@ class DiffusionPolicy(PreTrainedPolicy):
+         # no output_dict so returning None
+         return loss, None
+ 
++    def _augment_state(self, batch: dict[str, Tensor]) -> dict[str, Tensor]:
++        """Add Gaussian noise to, then randomly zero, dims of the (normalised) observation.state."""
++        cfg = self.config
++        do_noise = len(cfg.state_noise_std) > 0
++        do_drop = cfg.state_dropout_prob > 0 and len(cfg.state_dropout_dims) > 0
++        if not (do_noise or do_drop):
++            return batch
++        batch = dict(batch)  # shallow copy so the caller's batch is untouched
++        state = batch[OBS_STATE]  # (B, n_obs_steps, D) or (B, D)
++        if do_noise:
++            std = torch.as_tensor(cfg.state_noise_std, dtype=state.dtype, device=state.device)
++            state = state + torch.randn_like(state) * std
++        if do_drop:
++            dims = torch.zeros(state.shape[-1], dtype=torch.bool, device=state.device)
++            dims[cfg.state_dropout_dims] = True
++            drop = torch.rand(state.shape[0], device=state.device) < cfg.state_dropout_prob
++            drop = drop.view(-1, *([1] * (state.ndim - 1))) & dims
++            state = state.masked_fill(drop, 0.0)
++        batch[OBS_STATE] = state
++        return batch
++
+ 
+ def _make_noise_scheduler(name: str, **kwargs: dict):
+     """
+diff --git a/src/lerobot/scripts/lerobot_train.py b/src/lerobot/scripts/lerobot_train.py
+index 6e845852..b1476a84 100644
+--- a/src/lerobot/scripts/lerobot_train.py
++++ b/src/lerobot/scripts/lerobot_train.py
+@@ -49,7 +49,7 @@ from lerobot.common.train_utils import (
+ from lerobot.common.wandb_utils import WandBLogger
+ from lerobot.configs import JobConfig, parser
+ from lerobot.configs.train import TrainPipelineConfig
+-from lerobot.datasets import EpisodeAwareSampler, compute_sampler_state
++from lerobot.datasets import CotrainMixSampler, EpisodeAwareSampler, compute_sampler_state
+ from lerobot.datasets.factory import make_train_eval_datasets
+ from lerobot.envs import close_envs, make_env, make_env_pre_post_processors
+ from lerobot.jobs import submit_to_hf
+@@ -417,15 +417,28 @@ def train(cfg: TrainPipelineConfig, accelerator: "Accelerator | None" = None):
+         # same permutation. accelerate then shards it disjointly across ranks via BatchSamplerShard
+         # without needing a `generator` attribute to synchronize an RNG, and resume is sample-exact.
+         shuffle = False
+-        sampler = EpisodeAwareSampler(
+-            dataset.meta.episodes["dataset_from_index"],
+-            dataset.meta.episodes["dataset_to_index"],
+-            episode_indices_to_use=dataset.episodes,
+-            drop_n_last_frames=getattr(active_cfg, "drop_n_last_frames", 0),
+-            shuffle=True,
+-            seed=cfg.seed if cfg.seed is not None else 0,
+-            absolute_to_relative_idx=dataset.absolute_to_relative_idx,
+-        )
++        if cfg.dataset.cotrain_alpha is not None:
++            if dataset.episodes is not None:
++                raise ValueError("cotrain_alpha needs the full dataset (dataset.episodes / eval_split must be unset)")
++            sampler = CotrainMixSampler(
++                dataset.meta.episodes["dataset_from_index"],
++                dataset.meta.episodes["dataset_to_index"],
++                split_episode=cfg.dataset.cotrain_split_episode,
++                alpha=cfg.dataset.cotrain_alpha,
++                drop_n_last_frames=getattr(active_cfg, "drop_n_last_frames", 0),
++                seed=cfg.seed if cfg.seed is not None else 0,
++                absolute_to_relative_idx=dataset.absolute_to_relative_idx,
++            )
++        else:
++            sampler = EpisodeAwareSampler(
++                dataset.meta.episodes["dataset_from_index"],
++                dataset.meta.episodes["dataset_to_index"],
++                episode_indices_to_use=dataset.episodes,
++                drop_n_last_frames=getattr(active_cfg, "drop_n_last_frames", 0),
++                shuffle=True,
++                seed=cfg.seed if cfg.seed is not None else 0,
++                absolute_to_relative_idx=dataset.absolute_to_relative_idx,
++            )
+         if cfg.resume and step > 0:
+             # The resume offset depends on the (num_processes, batch_size) that produced `step`, so
+             # use the values recorded in the checkpoint (falling back to the current ones for older

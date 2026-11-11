@@ -2,9 +2,10 @@
 
 This repo is [ROBOTIS-GIT/cyclo_lab](https://github.com/ROBOTIS-GIT/cyclo_lab) (up to upstream commit `3fa9dba`) plus
 our real2sim2real work: a FFW BG2 tabletop scene matched to the real robot, tools to replay real demos and evaluate
-LeRobot diffusion policies in it, noise-space policy steering (DSRL, golden-ticket search), and a scripted sim
-data collector, with domain randomization for it. The upstream README follows below; for this repo use the
-setup steps in the next section.
+LeRobot diffusion policies in it, noise-space policy steering (DSRL, golden-ticket search), and simulated tasks
+with demo generation (scripted planners and code-as-policy programs) and domain randomization: block pick, cup hand-over
+to a basket, bottle cap opening, object in tray. All of our code is in [`real2sim/`](real2sim/README.md) (start there).
+The upstream README follows below; for this repo use the setup steps in the next section.
 
 Only code is in this repo. Checkpoints, datasets, rollouts and videos (`checkpoints/`, `data_local/`, `rollouts/`)
 stay local; the scripts expect them at those repo-relative paths.
@@ -74,8 +75,8 @@ Run simulation scripts with the container's Isaac Sim Python from the repo root:
 
 ### 4. Host Python for the data tools
 
-Used for the real-recording extractors (`scripts/scripts/real_demos/extract_*.py`), the domain-randomization
-assets (`data_collection/surroundings/`), plots and Hugging Face downloads:
+Used for the real-recording extractors (`real2sim/tasks/rod_pick/real_demos/`), the domain-randomization
+assets (`real2sim/assets/surroundings/`), plots and Hugging Face downloads:
 
 ```bash
 python3 -m venv ~/venvs/cyclo-host
@@ -104,44 +105,46 @@ Joint states from the recordings (host venv), e.g. for the left-arm rod demos:
 
 ```bash
 PY=~/venvs/cyclo-host/bin/python
-$PY scripts/scripts/real_demos/extract_joint_states.py data_local/pick-blue-cylinder-left-arm
-$PY data_collection/analysis/convert_joint_states_npz.py \
+$PY real2sim/tasks/rod_pick/real_demos/extract_joint_states.py data_local/pick-blue-cylinder-left-arm
+$PY real2sim/tasks/rod_pick/real_demos/convert_joint_states_npz.py \
   data_local/pick-blue-cylinder-left-arm data_local/real_demos/pick_blue_cylinder_left_arm_15fps.npz
 ```
 
-Assets for domain randomization (`collect.py --dr`, see `data_collection/surroundings/README.md`):
+Assets for domain randomization (`collect.py --dr`, see `real2sim/assets/surroundings/README.md`):
 
 ```bash
-$PY data_collection/surroundings/fetch_textures.py           # 82 CC0 textures from ambientCG -> data_local/textures/ambientcg
-$PY data_collection/surroundings/extract_backgrounds.py \
+$PY real2sim/assets/surroundings/fetch_textures.py           # 82 CC0 textures from ambientCG -> data_local/textures/ambientcg
+$PY real2sim/assets/surroundings/extract_backgrounds.py \
   --session right_armx2=data_local/pick-blue-cylinder-right-armx2 --session left_arm=data_local/pick-blue-cylinder-left-arm \
   --session right_arm=data_local/pick-blue-cylinder-right-arm --session handover=data_local/blue-cylinder-handover
-$PY data_collection/surroundings/bake_backdrops.py --lut data_collection/surroundings/tone_lut.json
+$PY real2sim/assets/surroundings/bake_backdrops.py --lut real2sim/assets/surroundings/tone_lut.json
 ```
 
-(`head_camera.json` and `tone_lut.json` in `data_collection/surroundings/` are tracked; re-make them with
+(`head_camera.json` and `tone_lut.json` in `real2sim/assets/surroundings/` are tracked; re-make them with
 `probe_head_pose.py` / `preview_backdrop.py` + `fit_tone_lut.py` only if the camera or the renderer changes.)
 
-### 6. Smoke tests (inside the container; first argument = GPU index)
+### 6. Smoke tests (from the repo root; `--gpu` = GPU index)
 
-Isaac Sim hangs on exit, so use the wrappers: they run the script in the background, log it, and kill Isaac Sim when
-the script prints its done line.
+Isaac Sim does not exit by itself, so run simulation scripts through `real2sim/run.sh`: it runs the script in the
+container (from the host it calls `docker exec cyclo_lab`), logs to `data_local/logs/<name>.log`, and stops Isaac Sim
+when the script prints its done line.
 
 ```bash
-# scene probe: prints the left wrist camera pose and "[PROBE] done"
-docker exec cyclo_lab bash -c 'data_collection/analysis/run_probe.sh 0 data_collection/analysis/probe_start_camera.py smoke_probe'
+# static checks (no GPU): every file compiles, imports and paths resolve
+python3 real2sim/tests/test_static.py
 # scripted pick-cube demos with the far-edge board -> data_local/sim_demos/smoke/
-docker exec cyclo_lab bash -c 'data_collection/run_collect.sh 0 smoke --episodes 4 --num_envs 4 --max_batches 1 --board'
+real2sim/run.sh --gpu 0 real2sim/tasks/block_pick/collect.py --name smoke --episodes 4 --num_envs 4 --max_batches 1 --board
 # the same with domain randomization and the wider block area (needs the step-5 assets)
-docker exec cyclo_lab bash -c 'data_collection/run_collect.sh 0 smoke_dr --episodes 4 --num_envs 4 --max_batches 1 --board --dr --area 0.36 0.56 0.06 0.42'
+real2sim/run.sh --gpu 0 real2sim/tasks/block_pick/collect.py --name smoke_dr --episodes 4 --num_envs 4 --max_batches 1 --board --dr --area 0.36 0.56 0.06 0.42
 # rollout of the sim-trained pick-cube policy -> rollouts/pick_cube/smoke_rollout/summary.json
-docker exec cyclo_lab bash -c 'data_collection/run_rollout.sh 0 smoke_rollout --checkpoint checkpoints/pick-cube-lime-sim-100-leftcam-heavyaug-dp/pretrained_model --episodes 4 --num_envs 4'
+real2sim/run.sh --gpu 0 real2sim/tasks/block_pick/eval/rollout_policy.py --name smoke_rollout \
+  --checkpoint checkpoints/pick-cube-lime-sim-100-leftcam-heavyaug-dp/pretrained_model --episodes 4 --num_envs 4
 ```
 
 Files the container writes are owned by root; give them back with
 `docker exec cyclo_lab chown -R $(id -u):$(id -g) /workspace/cyclo_lab/data_local /workspace/cyclo_lab/rollouts`.
-Videos (host, ffmpeg): `data_collection/make_preview.sh data_local/sim_demos/smoke smoke 0 1 2 3`, or a labelled grid
-with `$PY data_collection/analysis/make_dr_video.py data_local/sim_demos/smoke_dr`.
+Videos (host, ffmpeg): `real2sim/tools/make_preview.sh data_local/sim_demos/smoke smoke 0 1 2 3`, or a labelled grid
+with `$PY real2sim/tools/make_dr_video.py data_local/sim_demos/smoke_dr` (outputs in `data_local/outputs/`).
 
 ### 7. Training (optional, on a machine with a GPU and conda)
 
@@ -152,16 +155,20 @@ conda create -n lerobot python=3.12 -y && conda activate lerobot
 conda install -c conda-forge ffmpeg -y
 git clone https://github.com/ROBOTIS-GIT/lerobot-cyclo.git ~/src/lerobot-cyclo
 git -C ~/src/lerobot-cyclo checkout 240b4a0
+git -C ~/src/lerobot-cyclo apply $PWD/real2sim/infra/lerobot-cyclo-fork.patch   # our changes: state noise, co-training sampler
 pip install -e "$HOME/src/lerobot-cyclo[dataset,diffusion,training]"
 # sim demos -> LeRobot v3 dataset (add --with_head to keep the head camera, --resize 240 240 for the 3-camera recipe)
-python data_collection/to_lerobot.py --src data_local/sim_demos/<set> --out data_local/lerobot/<name> \
+python real2sim/tools/to_lerobot.py --src data_local/sim_demos/<set> --out data_local/lerobot/<name> \
   --task "pick up the lime green block with the left arm"
-# train, from the repo root (dataset.root and output_dir in the JSON are repo-relative; set dataset.root to your dataset)
-lerobot-train --config_path data_collection/train_config_pick_cube_leftcam_heavyaug.json
+# training config from a recipe (repo-relative dataset.root / output_dir), then train from the repo root
+python real2sim/tools/make_train_config.py \
+  --base real2sim/tasks/block_pick/experiments/first_dps/train_config_pick_cube_leftcam_heavyaug.json \
+  --dataset data_local/lerobot/<name> --run <run name> --out data_local/configs
+lerobot-train --config_path data_local/configs/<run name>.json
 ```
 
-- The state-noise / state-dropout runs (`data_collection/state_noise/`) need the fork patched:
-  `git -C ~/src/lerobot-cyclo apply $PWD/data_collection/state_noise/fork.patch` (see that folder's README).
+- Recipes of every trained policy are kept in `real2sim/tasks/<task>/experiments/<run>/`; `real2sim/README.md` shows
+  the whole collect -> convert -> train -> evaluate -> upload pipeline.
 - Real ROBOTIS recordings -> LeRobot: the converter is in
   [ROBOTIS-GIT/cyclo_intelligence](https://github.com/ROBOTIS-GIT/cyclo_intelligence)
   (`convert_rosbag_to_lerobot.py --version v3.0 --fps 15 --robot-config <yaml>`).
@@ -170,14 +177,11 @@ lerobot-train --config_path data_collection/train_config_pick_cube_leftcam_heavy
 
 - Repo-relative paths: `checkpoints/`, `data_local/`, `rollouts/` (not in git; created as needed).
 - Simulation scripts run inside the container with `/isaac-sim/python.sh`; data and plot scripts run on the host.
-- Every script's docstring has its usage line; `data_collection/README.md`, `data_collection/surroundings/README.md`
-  and `scripts/scripts/README.md` explain the pipelines.
+- Every script's docstring says what it does and has its usage line; `--help` lists its flags. `real2sim/README.md`,
+  each task's README and the READMEs of `common/`, `assets/`, `tools/` and `infra/` explain the code.
 - No machine-specific paths: training configs use repo-relative `dataset.root` / `output_dir` (run `lerobot-train`
-  from the repo root), and the wrapper scripts find the repo from their own location.
-- Host-side training wrappers (`data_collection/dr_train/run_pipeline.sh`, `data_collection/state_noise/run_train.sh`)
-  need `export LEROBOT_ENV=<prefix of the LeRobot env>` (the folder holding `bin/lerobot-train`, e.g.
-  `~/miniconda3/envs/lerobot`). `dr_train/run_evals_rest.sh` copies checkpoints from a training box over ssh:
-  `REMOTE_HOST` (default `lab225`) and `REMOTE_REPO` (default `cyclo_lab`, relative to its home).
+  from the repo root), and scripts find the repo root from their own location (`import real2sim...` works anywhere).
+- `export LEROBOT_ENV=<prefix of the LeRobot env>` (the folder holding `bin/lerobot-train`) for the host-side tools.
 - The robot always starts at the yaml start pose in `FFW_BG2.py` unless a script says otherwise.
 
 ## Changes to the upstream package (`source/cyclo_lab/`)
@@ -192,37 +196,31 @@ All changes are in the FFW BG2 reach task (`Cyclo-Reach-FFW-BG2-v0`) and its ass
 | `.../reach/config/ffw_bg2/mdp/actions.py` (new) | `SymmetricGripperAction`: one gripper command goes to all four finger joints and each target is pulled toward their mean, keeping the fingers in step when contact pushes them apart |
 | `.../reach/config/ffw_bg2/mdp/events.py` (new) | `set_joint_default_beyond_usd_limit` (raise a joint limit and set its default at startup) and `reset_joint_targets_to_default` |
 | `assets/object/cylinder_rod.py` (new) | `CYLINDER_ROD_CFG`: a 32-sided rod (a smooth cylinder rolls on its own in PhysX), friction 2.0 like the taped real rod |
-| `data/robots/FFW/FFW_BG2_rigid_mimic*.usda` (new) | Small layers over `FFW_BG2.usd` that make the gripper mimic joints rigid; the `_no_finger_collision` variant also stops the finger links from colliding with each other (they still collide with objects). Generated by `scripts/scripts/usd/make_rigid_mimic_usd.py` |
+| `data/robots/FFW/FFW_BG2_rigid_mimic*.usda` (new) | Small layers over `FFW_BG2.usd` that make the gripper mimic joints rigid; the `_no_finger_collision` variant also stops the finger links from colliding with each other (they still collide with objects). Generated by `real2sim/tools/make_rigid_mimic_usd.py` |
 | `.../reach/config/omy/reach_env_cfg.py` | Swaps the Seattle lab table for the AI Worker table. **Known issue:** it imports `ROBOTIS_aiworker_table` (the file is `robotis_aiworker_table.py`) and uses `RigidObjectCfg` without importing it, so the OMY reach env fails to load. The BG2 envs are not affected |
 
-## New scripts
+## Our code: `real2sim/`
 
-**`scripts/scripts/`**: replaces upstream `scripts/tools/` (`list_envs.py` and `motion/` moved here as-is). Run
-from the repo root inside the container, e.g. `/isaac-sim/python.sh scripts/scripts/rollout/eval_batched.py ...`;
-each script's docstring has its usage line. See [`scripts/scripts/README.md`](scripts/scripts/README.md).
+```
+real2sim/
+  run.sh          launcher for Isaac Sim scripts (host or container, log, stops Isaac Sim when done)
+  common/         shared simulation library: env config, scene, IK, planner, recorder, randomization, CaP runtime, policy sampler
+  assets/         real gripper + wrist-camera calibration, lab backdrop, tabletop objects, bottle, drawer unit, dustbin
+  tasks/          block_pick, cup_basket, bottle_cap, can_tray, rod_pick (each: README, code, eval/, experiments/, HISTORY.md)
+  tools/          parallel collection, LeRobot conversion and merging, training configs, uploads, videos
+  infra/          LeRobot fork patch, Hugging Face uploads, ASU Sol jobs, GR00T
+  experiments/    finished cross-task experiments (records)
+  tests/          static checks and CPU unit tests
+```
 
-| Folder | What it does |
-| --- | --- |
-| `lib/` | Shared code: diffusion policy loader/sampler, the real SG2 wrist/head cameras in the BG2 scene, the DSRL sampler and SAC noise actor, the batched rod-pick env |
-| `real_demos/` | Real ROBOTIS recordings to sim: extract episodes and joint states from MCAP, replay a demo in sim, fit the sim rod pose to a demo's first wrist frames |
-| `rollout/` | Evaluate a frozen diffusion policy: single and batched rollouts, in-distribution / out-of-distribution rod placements, seed sweeps, summaries, policy-vs-teleop on a recorded episode |
-| `dsrl/` | Steering the frozen policy through its initial noise: DSRL (SAC over the noise) and golden-ticket random search ([arXiv 2603.15757](https://arxiv.org/abs/2603.15757)), plus sampler studies |
-| `video/` | ffmpeg side-by-sides of real vs sim |
-| `usd/` | Writes the rigid-mimic USD layers |
-
-**`data_collection/`**: scripted pick-cube demos in the BG2 scene, matched to the real `put-blocks-in-bowl`
-recordings: an IK arm solver checked against real demos, a grasp planner that samples from the real grasp
-distribution, an episode recorder, a LeRobot v3 converter, a policy rollout script, and the training config for
-the left-wrist-camera diffusion policy, and domain randomization of the scene (`--dr`: real-lab or textured
-surroundings, table look, lights; `--area`: wider block placement; see `data_collection/surroundings/README.md`).
-Push-cube and far-edge foam board design probes are in `analysis/`. See
-[`data_collection/README.md`](data_collection/README.md) and
-[`data_collection/REAL_DATA_FINDINGS.md`](data_collection/REAL_DATA_FINDINGS.md).
+See [`real2sim/README.md`](real2sim/README.md). [`real2sim/MOVED.md`](real2sim/MOVED.md) maps the earlier layout
+(`data_collection/`, `scripts/scripts/`) to the current one.
 
 ## Real data used (not in this repo)
 
 - Rod pick: Hugging Face `omkarpatil/pick-blue-cylinder-left-armx2` (plus the handover set for the right arm)
-- Pick cube: Hugging Face `omkarpatil/put-blocks-in-bowl` (FFW SG2, 15 fps, 78 usable episodes)
+- Pick cube: Hugging Face `omkarpatil/put-blocks-in-bowl` (FFW SG2, 15 fps, 78 usable episodes), `omkarpatil/pick-lime-block`
+- Cup to basket: Hugging Face `omkarpatil/pick-cup-and-place-on-basket`
 
 ---
 

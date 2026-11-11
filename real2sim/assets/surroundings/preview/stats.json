@@ -1,0 +1,190 @@
+{
+ "emissive_scale": 1.0,
+ "backdrop_pixels": 20879,
+ "ramp_response": [
+  [
+   0,
+   1.0
+  ],
+  [
+   8,
+   3.0
+  ],
+  [
+   16,
+   7.3
+  ],
+  [
+   24,
+   16.3
+  ],
+  [
+   32,
+   24.0
+  ],
+  [
+   40,
+   34.3
+  ],
+  [
+   48,
+   46.2
+  ],
+  [
+   56,
+   57.0
+  ],
+  [
+   64,
+   68.7
+  ],
+  [
+   72,
+   83.0
+  ],
+  [
+   80,
+   95.3
+  ],
+  [
+   88,
+   109.7
+  ],
+  [
+   96,
+   124.3
+  ],
+  [
+   104,
+   135.3
+  ],
+  [
+   112,
+   145.3
+  ],
+  [
+   120,
+   153.3
+  ],
+  [
+   128,
+   159.0
+  ],
+  [
+   136,
+   169.0
+  ],
+  [
+   144,
+   174.0
+  ],
+  [
+   152,
+   178.3
+  ],
+  [
+   160,
+   186.3
+  ],
+  [
+   168,
+   190.0
+  ],
+  [
+   176,
+   194.7
+  ],
+  [
+   184,
+   201.3
+  ],
+  [
+   192,
+   206.7
+  ],
+  [
+   200,
+   211.7
+  ],
+  [
+   208,
+   215.7
+  ],
+  [
+   216,
+   221.0
+  ],
+  [
+   224,
+   224.0
+  ],
+  [
+   232,
+   226.0
+  ],
+  [
+   240,
+   229.0
+  ],
+  [
+   248,
+   230.7
+  ]
+ ],
+ "variants": {
+  "handover_left": {
+   "table_mean_abs_diff": 1.34,
+   "photo_mean_abs_diff": 4.5,
+   "photo_mean": 109.1,
+   "render_mean": 110.9
+  },
+  "handover_right": {
+   "table_mean_abs_diff": 1.58,
+   "photo_mean_abs_diff": 4.8,
+   "photo_mean": 107.8,
+   "render_mean": 110.3
+  },
+  "left_arm_left": {
+   "table_mean_abs_diff": 1.12,
+   "photo_mean_abs_diff": 6.7,
+   "photo_mean": 82.0,
+   "render_mean": 86.7
+  },
+  "left_arm_right": {
+   "table_mean_abs_diff": 1.41,
+   "photo_mean_abs_diff": 5.0,
+   "photo_mean": 75.9,
+   "render_mean": 78.3
+  },
+  "magenta": {
+   "table_mean_abs_diff": 1.78
+  },
+  "ramp": {
+   "table_mean_abs_diff": 1.32
+  },
+  "right_arm_left": {
+   "table_mean_abs_diff": 1.75,
+   "photo_mean_abs_diff": 5.0,
+   "photo_mean": 80.9,
+   "render_mean": 83.7
+  },
+  "right_arm_right": {
+   "table_mean_abs_diff": 2.48,
+   "photo_mean_abs_diff": 4.9,
+   "photo_mean": 74.5,
+   "render_mean": 77.0
+  },
+  "right_armx2_left": {
+   "table_mean_abs_diff": 2.34,
+   "photo_mean_abs_diff": 4.5,
+   "photo_mean": 83.4,
+   "render_mean": 85.6
+  },
+  "right_armx2_right": {
+   "table_mean_abs_diff": 2.76,
+   "photo_mean_abs_diff": 4.7,
+   "photo_mean": 88.7,
+   "render_mean": 90.9
+  }
+ }
+}

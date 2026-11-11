@@ -1,0 +1,240 @@
+{
+ "robot": "sg2",
+ "rev1_pads": true,
+ "table_top_z_m": 0.736594717502594,
+ "block_xy_m": [
+  0.48,
+  0.19
+ ],
+ "cameras": {
+  "front": {
+   "title": "front, over the board",
+   "eye_m": [
+    2.1,
+    0.0,
+    1.75
+   ],
+   "target_m": [
+    0.3,
+    0.0,
+    0.95
+   ],
+   "eye_in": [
+    82.7,
+    0.0,
+    68.9
+   ],
+   "focal_mm": 14.0,
+   "hfov_deg": 73.6
+  },
+  "side_left": {
+   "title": "side, from the robot's left",
+   "eye_m": [
+    0.35,
+    2.4,
+    1.1
+   ],
+   "target_m": [
+    0.35,
+    0.0,
+    0.9
+   ],
+   "eye_in": [
+    13.8,
+    94.5,
+    43.3
+   ],
+   "focal_mm": 12.0,
+   "hfov_deg": 82.3
+  },
+  "top": {
+   "title": "top, looking straight down",
+   "eye_m": [
+    0.55,
+    0.0,
+    3.3
+   ],
+   "target_m": [
+    0.55,
+    0.0,
+    0.74
+   ],
+   "eye_in": [
+    21.7,
+    0.0,
+    129.9
+   ],
+   "focal_mm": 14.0,
+   "hfov_deg": 73.6
+  },
+  "three_quarter": {
+   "title": "3/4 from the front left",
+   "eye_m": [
+    1.7,
+    1.5,
+    1.65
+   ],
+   "target_m": [
+    0.35,
+    0.0,
+    0.95
+   ],
+   "eye_in": [
+    66.9,
+    59.1,
+    65.0
+   ],
+   "focal_mm": 14.0,
+   "hfov_deg": 73.6
+  },
+  "behind": {
+   "title": "behind the robot, over the head",
+   "eye_m": [
+    -0.7,
+    0.0,
+    2.05
+   ],
+   "target_m": [
+    0.6,
+    0.0,
+    0.74
+   ],
+   "eye_in": [
+    -27.6,
+    0.0,
+    80.7
+   ],
+   "focal_mm": 14.0,
+   "hfov_deg": 73.6
+  },
+  "head_near": {
+   "title": "near the head, from the front",
+   "eye_m": [
+    0.6,
+    0.0,
+    1.62
+   ],
+   "target_m": [
+    0.07,
+    0.0,
+    1.52
+   ],
+   "eye_in": [
+    23.6,
+    0.0,
+    63.8
+   ],
+   "focal_mm": 18.0,
+   "hfov_deg": 60.4
+  },
+  "grippers_front": {
+   "title": "both grippers from the front",
+   "eye_m": [
+    1.05,
+    0.0,
+    0.95
+   ],
+   "target_m": [
+    0.53,
+    0.0,
+    0.92
+   ],
+   "eye_in": [
+    41.3,
+    0.0,
+    37.4
+   ],
+   "focal_mm": 15.0,
+   "hfov_deg": 69.9
+  },
+  "gripper_left_front": {
+   "title": "left gripper from the front",
+   "eye_m": [
+    0.95,
+    0.215,
+    0.95
+   ],
+   "target_m": [
+    0.53,
+    0.215,
+    0.94
+   ],
+   "eye_in": [
+    37.4,
+    8.5,
+    37.4
+   ],
+   "focal_mm": 24.0,
+   "hfov_deg": 47.2
+  },
+  "gripper_right_front": {
+   "title": "right gripper from the front",
+   "eye_m": [
+    0.95,
+    -0.215,
+    0.95
+   ],
+   "target_m": [
+    0.53,
+    -0.215,
+    0.94
+   ],
+   "eye_in": [
+    37.4,
+    -8.5,
+    37.4
+   ],
+   "focal_mm": 24.0,
+   "hfov_deg": 47.2
+  },
+  "gripper_left_side_table": {
+   "title": "left gripper from the side at table height (tip-to-table gap)",
+   "eye_m": [
+    0.54,
+    0.8,
+    0.8
+   ],
+   "target_m": [
+    0.54,
+    0.215,
+    0.83
+   ],
+   "eye_in": [
+    21.3,
+    31.5,
+    31.5
+   ],
+   "focal_mm": 24.0,
+   "hfov_deg": 47.2
+  },
+  "block_closeup": {
+   "title": "block and left fingertips from the front-left",
+   "eye_m": [
+    0.85,
+    0.5,
+    0.92
+   ],
+   "target_m": [
+    0.51,
+    0.2,
+    0.83
+   ],
+   "eye_in": [
+    33.5,
+    19.7,
+    36.2
+   ],
+   "focal_mm": 18.0,
+   "hfov_deg": 60.4
+  },
+  "cam_left_wrist": {
+   "title": "robot's own left wrist camera"
+  },
+  "cam_right_wrist": {
+   "title": "robot's own right wrist camera"
+  },
+  "cam_head": {
+   "title": "robot's own head camera"
+  }
+ }
+}

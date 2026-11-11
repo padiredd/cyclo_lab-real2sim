@@ -1,0 +1,32 @@
+diff --git a/gr00t/model/gr00t_n1d7/processing_gr00t_n1d7.py b/gr00t/model/gr00t_n1d7/processing_gr00t_n1d7.py
+index 2620df6..b8ba1a6 100644
+--- a/gr00t/model/gr00t_n1d7/processing_gr00t_n1d7.py
++++ b/gr00t/model/gr00t_n1d7/processing_gr00t_n1d7.py
+@@ -200,6 +200,13 @@ class Gr00tN1d7Processor(BaseProcessor):
+         # State augmentation settings
+         self.exclude_state = exclude_state
+         self.state_dropout_prob = state_dropout_prob
++        # cyclo_lab (2026-10-30): Gaussian noise on the raw joint state in training, like our LeRobot state-noise runs.
++        # GR00T_STATE_NOISE_RAD = sigma in rad (0 = off), GR00T_STATE_NOISE_KEYS = comma-separated state keys,
++        # GR00T_STATE_NOISE_DIMS = how many leading dims of each key get noise (the arm joints, not the gripper).
++        import os as _os
++        self.state_noise_rad = float(_os.environ.get("GR00T_STATE_NOISE_RAD", "0"))
++        self.state_noise_keys = [k for k in _os.environ.get("GR00T_STATE_NOISE_KEYS", "arm_left").split(",") if k]
++        self.state_noise_dims = int(_os.environ.get("GR00T_STATE_NOISE_DIMS", "7"))
+ 
+         self.letter_box_transform = letter_box_transform
+ 
+@@ -518,6 +525,13 @@ class Gr00tN1d7Processor(BaseProcessor):
+         state_data = content.states
+ 
+         # Use StateActionProcessor to handle relative conversion and normalization
++        if self.training and self.state_noise_rad > 0:   # cyclo_lab: fresh noise per sample, raw units, state only
++            for key in self.state_noise_keys:
++                if key in state_data:
++                    arr = np.array(state_data[key], dtype=np.float32, copy=True)
++                    d = min(self.state_noise_dims, arr.shape[-1])
++                    arr[..., :d] += np.random.normal(0.0, self.state_noise_rad, size=arr[..., :d].shape).astype(np.float32)
++                    state_data[key] = arr
+         norm_state_dict, normalized_actions = self.state_action_processor.apply(
+             state=state_data,
+             action=action_data,
