@@ -116,7 +116,8 @@ change: the `obs.npz` arrays should be identical unless the change was meant to 
 - 2026-11-11: the code moved from `data_collection/` + `scripts/scripts/` into `real2sim/` and was cleaned up (shared code
   into `common/`, one launcher, shared tools instead of per-run scripts, dead code removed). [MOVED.md](MOVED.md) maps
   every old path to its current one. Removed files: `git show pre-cleanup-2026-11-11:<old path>`.
-- Remote copies (lab225, ASU Sol, the GitHub repo `padiredd/cyclo_lab-real2sim`) still have the old layout until synced.
+- The GitHub repo `padiredd/cyclo_lab-real2sim` has this layout (synced 2026-11-11, push clone `../cyclo_lab_github`).
+  The copies on lab225 and ASU Sol still have the old layout until synced (rsync `real2sim/`).
 
 ## Our changes outside `real2sim/`
 
