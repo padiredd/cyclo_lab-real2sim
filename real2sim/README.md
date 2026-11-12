@@ -97,7 +97,7 @@ The other tasks follow the same steps; their READMEs start with their commands.
 | `data_local/outputs/real2sim/<same path as the code>/` | previews, videos, plots and probe logs |
 | `checkpoints_train/<run>/`, `checkpoints/` | training runs (+ their logs); policies used for local evals |
 | `rollouts/` | evaluation outputs (videos, `summary.json`) |
-| `reports/` | paper, thesis, slides and the scripts that make their figures |
+| `reports/` | scripts that make their figures |
 
 ## Checks
 
