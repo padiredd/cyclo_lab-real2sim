@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lerobot_policy_ofp"
+version = "0.1.0"
+description = "One-Step Flow Policy (arXiv 2603.12480) as a LeRobot policy plugin (policy type 'ofp')"
+requires-python = ">=3.10"
+# needs lerobot (0.6.x, with diffusers for the ResNet encoder) and einops; install with --no-deps into a LeRobot env
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -37,6 +37,12 @@ parser.add_argument("--actor_mode", choices=("sample", "mean"), default="sample"
 parser.add_argument("--n_action_steps", type=int, default=0, help="Execute this many steps per predicted chunk (0 = the checkpoint's own n_action_steps).")
 parser.add_argument("--dump_obs_dir", default="", help="Save every env's first wrist images as PNG here (sanity check).")
 parser.add_argument("--out", required=True)
+parser.add_argument("--real_sim", action="store_true",
+                    help="The replay-test scene (real2sim/replay_test/README.md): real command delays and gripper "
+                         "(common/env.py RealDynamics), 29.25 in table, far-edge board, 7.5 cm rod, no gripper clamp, lights x0.7; "
+                         "use with --poses data_local/replay_test/params/rod_poses_head.json.")
+parser.add_argument("--real_look", default="real2sim/assets/real_look/look_rod.json",
+                    help="With --real_sim: the look file (picture + the measured table's physics, common/real_table.py).")
 AppLauncher.add_app_launcher_args(parser)
 args_cli = parser.parse_args()
 args_cli.enable_cameras = True
@@ -116,8 +122,17 @@ def main():
         noise_fn = lambda cond, b: expand_noise(actor(cond, deterministic=args_cli.actor_mode == "mean")[0], noise_rows, sampler.horizon)
         noise_src = f"DSRL actor {args_cli.dsrl_actor} ({noise_rows} rows, {args_cli.actor_mode})"
     n_env = min(args_cli.num_envs, len(poses))
-    penv = make_env(n_env, dev, gripper_armature=args_cli.gripper_armature, gripper_max=args_cli.gripper_max,
-                    joint_pos=joint_pos or None, env_spacing=args_cli.env_spacing)
+    real = {}
+    if args_cli.real_sim:
+        from real2sim.common.collect_config import table_raise_for_inches
+        from real2sim.common.env import RealDynamics
+        from real2sim.common.env import SceneVariation
+        # the rod recordings' own session: table layout and lab background of that day (replay_test/look/README.md)
+        real = dict(real_dynamics=RealDynamics(), table_raise=table_raise_for_inches(29.25), board=True, rod_radius=0.0375,
+                    variation=SceneVariation(), real_robot=True, real_look=args_cli.real_look)
+    penv = make_env(n_env, dev, gripper_armature=args_cli.gripper_armature,
+                    gripper_max=2.0 if args_cli.real_sim else args_cli.gripper_max,
+                    joint_pos=joint_pos or None, env_spacing=args_cli.env_spacing, **real)
     with torch.no_grad():  # renderer warm-up
         penv.reset_envs(torch.arange(n_env, device=dev), poses[:n_env] if len(poses) >= n_env else poses.expand(n_env, -1))
         for _ in range(penv.settle_steps):

@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lerobot_policy_fastdp"
+version = "0.1.0"
+description = "Fast-inference variants of LeRobot's diffusion policy (same ResNet + U-Net): flow matching ('dpflow') and consistency distillation from a trained DP ('dpcm')"
+requires-python = ">=3.10"
+# needs the lerobot-cyclo fork (its diffusion policy) with diffusers; install with --no-deps into a LeRobot env
+
+[tool.setuptools.packages.find]
+where = ["src"]

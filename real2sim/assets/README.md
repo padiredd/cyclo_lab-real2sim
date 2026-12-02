@@ -12,5 +12,6 @@ Previews and videos go to `data_local/outputs/real2sim/assets/...`.
 | `bottle/` | the BODYARMOR LYTE 28 oz bottle and its screw cap for the cap-opening task: geometry from photos, textures, USD builder, the thread model (`screw.py`) | `build_lyte_usd.py`, `preview_bottle.py` |
 | `drawer_unit/` | 3-drawer steel unit (IKEA LENNART type), articulated | `build_drawer_usd.py`, `preview_drawer.py`, `video_drawer.py`; README.md |
 | `dustbin/` | pedal dustbin, lid driven by the pedal | `build_dustbin_usd.py`, `video_dustbin.py`; README.md |
+| `softtoy/` | small sitting panda plush from the 2 photos (sizes estimated): FEM soft body that squashes in the gripper (120 Hz physics), plus a rigid soft-contact version | `build_softtoy_usd.py [deformable]`, `preview_softtoy.py [--deformable]`, `probe_deformable.py`; README.md |
 
 Isaac Sim scripts here run like any other: `real2sim/run.sh --gpu 4 real2sim/assets/<folder>/<script>.py [args]`.

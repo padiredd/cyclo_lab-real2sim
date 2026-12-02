@@ -82,6 +82,15 @@ GROUPS = {
         "Cup-handover visual vs physical DR ablation (real2sim/tasks/cup_basket/experiments/ablation_vp, 2026-11-07), NONE set: raw collector output of every part "
         "(24 envs per part, failures included; the LeRobot set Ablation_Cup_none keeps the first 2,000 successes in part order). **No visual and no physical randomization.**",
         ["Ablation_Cup_none"]),
+    "Ablation_Cup_physical_dz05_raw": (["abl_cup_physical_dz05_p*"],
+        "Cup-handover physical DR with the table height narrowed to +-0.5 cm (real2sim/tasks/cup_basket/experiments/physical_dz05, 2026-11-15/16): raw collector output of every part "
+        "(24 envs per part, failures included; the LeRobot set Ablation_Cup_physical_dz05 keeps the first 2,000 successes in part order). Same recipe, seeds and "
+        "layouts as Ablation_Cup_physical_raw except the table height offset: -0.5/-0.25/0/+0.25/+0.5 cm cycled per part (instead of -2..+2 cm). Start pose +-2 deg on both arms, "
+        "camera mount and FOV jitter, cup-safe gripper randomization; looks, lights and cup colour nominal. Collector logs: data_local/logs/abl_cup_physical_dz05_pNNN.log (not uploaded).",
+        ["Ablation_Cup_physical_dz05"]),
+    "Toy_throw_visual_2k_raw": (["toy_throw_dr2k"],
+        "Raw collector output of the toy-throw visual-DR collection: 25 chunks g<GPU>_c<NN> of 96 episodes (6 batches x 16 envs, seed 20000 + 100 GPU + chunk), failures included (pick slips of the rigid sim panda, misses). 2,000 successful sim demos of the SG2 left arm picking up a small IKEA-sized panda plush (108 mm, 27 g) anywhere on the left half of the table and throwing it UNDERHAND into a woven basket placed anywhere on a 0.50-0.74 x -0.30..+0.02 m grid (20 planned swings, +-3 cm jitter), with the RIGHT arm first moved out of the way (home -> lift pose -> parked beside the table, 0-3.1 s, in the recorded actions; episodes end with the right arm parked, no return home). One optimized 15 Hz swing per grid basket (real2sim/tasks/toy_throw/throw_opt.py, underhand low-to-high with an in-plane wrist flick, gripper opens at top speed); 'delay' arm model (+110 ms arm, +30 ms gripper) and the realistic sim preset. **Visual randomization** as the cup visual sets: table textures / colours, backdrops, room lights, spot lights; real head-camera lens. Safety gate on every kept episode: joints >= 0.207 rad from limits, commands <= 3.64 rad/s, torque < 70 %, arms never closer than at home (33.1 cm). 2,400 episodes collected, 2,113 successful (88 %); the first 2,000 in collection order kept. Code: real2sim/tasks/toy_throw/collect_throw.py --collect --dr_visual (varied/README.md).",
+        ["Toy_throw_visual_2k"]),
     "cyclo-lab-sim-dev-runs-raw": (["cup_*", "cap_yaw45_preview", "cmp_cap", "cmp_planner", "yaw15to45_demo10"],
         "Development / tuning runs: cup-handover program versions v3-v9 (test24, grip50-70, fix1/fix2, final), the 5 CaP cup demos, "
         "CaP-vs-planner comparison rollouts, yaw previews; plus every collector log in logs/.", []),

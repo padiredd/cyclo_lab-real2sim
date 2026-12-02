@@ -25,9 +25,14 @@ class CupBasketScene(ObjectTrayScene):
         """hollow_cup: a pinchable cup collider (wall slabs) instead of the solid taper. cup_usd: which hollow cup file;
         cup_handover.usda (default since 2026-11-03) = the measured 6.25 in cup with a solid grip section,
         cup_hollow.usda = the old 5.5 in cup (v0-v2 runs)."""
+        cup_usd = scene_cfg.cup_usd or cup_usd   # --thin_cup (common/cli.py) overrides the caller's choice
+
         def hook(env_cfg):
             from real2sim.assets.objects.objects import tray_cfg
-            env_cfg.scene.tray = tray_cfg(usd="basket.usda")                 # 3.25 in tall (TRAY_HEIGHT)
+            # 3.25 in tall (TRAY_HEIGHT); with the real look (--real_look) the real basket's shape and weave:
+            # basket_round_opaque.usda = the upturned base curving into the walls (geometry.BASKET_ROUND, 2.5 cm
+            # radius, 2026-11-17) with the weave closed (no see-through holes); replay_test/look/README.md
+            env_cfg.scene.tray = tray_cfg(usd="basket_round_opaque.usda" if scene_cfg.real_look else "basket.usda")
             if hollow_cup:
                 from real2sim.assets.objects.objects import cup_cfg
                 env_cfg.scene.obj = cup_cfg(hollow=True, usd=cup_usd)

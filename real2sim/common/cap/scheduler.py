@@ -164,6 +164,10 @@ class CapScheduler:
         side = side or self.sides[0]
         return [self._arm_apis(i)[side].tag for i in range(self.n)]
 
+    def subtasks(self):
+        """The label each env's program set with api.step() ("" = none yet, "done" = the program has returned)."""
+        return ["done" if self.done[i] else self.apis[i].subtask for i in range(self.n)]
+
     # ------------------------------------------------------------------ meta
     def info(self, i):
         r = self.results[i] or {"success": False, "status": "TIMEOUT", "ticks": self.tick}

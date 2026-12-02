@@ -47,3 +47,26 @@ Headline = **placed** (user 2026-11-04). 100 layouts (layouts100.json), 900 tick
 - 03:00 UTC: cap1k_100k_ddpm DONE (62 min): placed 33/100 (all 33 still on the basket at the end), strict 8/100 (25 placed
   then a gripper re-closed on air). Placed at tick 381-577 (median 452; demos 467-779). Placed by cup y: 8/29 (0.10-0.17),
   17/36 (0.17-0.23), 8/35 (0.23-0.30); lifts drop to 17/35 at large y. Batches 2-4 ran ~13 min vs 24 min for batch 1.
+
+### 2026-11-18: --deploy (the robot's exact loop) at the real rollout layouts
+- `rollout_cup.py --deploy --real_sim`: the policy runs as the robot runs it (`common/policy/deploy_queue.py`, the same
+  loop that made the block DR-ablation sim agree with the robot: r 0.999, MMRV 0.01): DDIM-10, async 32-step chunks
+  spliced + blended at 0.6 s latency, 100 Hz interpolation, cv2.resize default interpolation, widened state dims (16 head,
+  17, 19-21 odometry: training range < 1e-2) at the robot's HOME instead of the range midpoint, and the gripper commands
+  sent as predicted (no left 1.14 -> 1.40 / right 0.70 -> 0.50 remap: that was the collector's execution, the robot sends
+  the raw command). `--real_sim` = real head lens, real dynamics, thin cup, real look + measured table (the scene was
+  already --real_setup). The old path (no --deploy) is unchanged.
+- Layouts: the real rollouts' first frames (front phone videos, Dropbox Cup_Handover/, 25 per DR-ablation policy) ->
+  `experiments/real_rollout_positions/locate_cups.py` -> `data_local/real_rollouts_dropbox/cup_positions/layouts_real_<policy>.json`.
+  Real cup x 0.41-0.46, y 0.13-0.35; basket centre x 0.31-0.37, y -0.54..-0.26 (sim layouts100: cup x 0.46-0.54, basket
+  x 0.40-0.48). The real basket's front edge is 0.33-0.35 m long (sim basket 0.280 m square): the sim basket is placed
+  with its front face on the real one, centred on the real edge.
+- Runs: `data_local/replay_test/policy_rank/run_cup_exact.sh` (13 envs, 900 ticks) -> policy_rank/cup_exact/cupexact_<policy>;
+  500 / 8k visual DPs use the visual session's layouts (no real videos for them).
+- RESULT 2026-11-18 ~09:35 UTC (placed /25, robot-exact loop, real layouts; real robot in brackets): none 0 (12),
+  visual 9 (22), physical 0 (18), both 13 (13), wide-500 2 (16), 8k 1 (25). Sim vs real over the 6: r -0.13, MMRV 0.35,
+  MAE 54 pp (old sim, 4 DR policies: r +0.05, MMRV 0.33). Failures are the HANDOVER: the cup falls between the hands in
+  none 22, visual 12, physical 19, wide-500 21, 8k 23 of 25 episodes (both: 2). Traces: the left pinch sits on the sim
+  joint stop (1.10; command 1.14, real limit 1.135) and slips, or the right hand closes to its 0.70 command on air (it
+  stalls at 0.62-0.65 when it holds the cup). Same weakness as the cup replay test (real trajectories: 10-11/19 placed).
+  The deploy loop alone does not fix cup; next = gripper physics (joint limit, BG2 slave gains 2.0/0.5 -> 0/0).

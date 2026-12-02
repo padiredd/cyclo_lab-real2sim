@@ -7,7 +7,7 @@ Writes data_local/outputs/real2sim/tasks/cup_basket/preview_<name>.png (head | l
 settled tray top height, tray tilt and cup pose per env (the tray must rest on its rim at TRAY_HEIGHT, not wobble).
 """
 import pathlib, sys; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))  # repo root, so `import real2sim...` works
-from real2sim.common.cli import add_preset_args, expand_presets
+from real2sim.common.cli import add_preset_args, apply_real_sim_args, expand_presets
 import argparse
 import os
 import sys
@@ -59,6 +59,7 @@ def main():
     cfg = CupBasketConfig()
     sc = SceneConfig(robot=args.robot, cad_gripper=args.cad_gripper, wrist_calib=os.path.abspath(args.wrist_calib) if args.wrist_calib else None,
                      table_raise=table_raise_for_inches(args.table_in), board=BoardConfig() if args.board else None)
+    apply_real_sim_args(args, sc)
     device = "cuda:0"
     scene = CupBasketScene(args.num_envs, device, sc)
     n = scene.num_envs

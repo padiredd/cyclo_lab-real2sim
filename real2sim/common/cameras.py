@@ -73,6 +73,10 @@ HEAD_CAMERA = dict(
     height=376,  # real ZED head camera resolution
     width=672,
 )
+# The real head camera's lens (ZED left, rectified 672 x 376) from the recordings' camera_info. With the mount fitted to
+# the real head frames (assets/real_gripper/head_calib/head.json, replay_test/fit_head_cam.py) it replaces the USD's
+# generic lens and mount (which were ~14 mm / ~1 deg off and put objects ~5 cm too high in the head image).
+REAL_HEAD_K = [335.83050537109375, 0.0, 328.08294677734375, 0.0, 335.83050537109375, 182.04238891601562, 0.0, 0.0, 1.0]
 
 
 def add_wrist_cameras(scene_cfg, render_h, render_w, wrist_yaw_deg, data_types=("rgb",), calib=None):
@@ -97,15 +101,23 @@ def add_wrist_cameras(scene_cfg, render_h, render_w, wrist_yaw_deg, data_types=(
         ))
 
 
-def add_head_camera(scene_cfg):
+def add_head_camera(scene_cfg, calib=None):
+    """calib: None = the USD's head camera; {offset_pos, offset_rot} (assets/real_gripper/head_calib/head.json) = the
+    real ZED lens (REAL_HEAD_K) on the mount fitted to the real head frames."""
+    spawn, offset = HEAD_CAMERA["lens"], HEAD_CAMERA["offset"]
+    if calib:
+        spawn = sim_utils.PinholeCameraCfg.from_intrinsic_matrix(
+            REAL_HEAD_K, width=HEAD_CAMERA["width"], height=HEAD_CAMERA["height"], focal_length=10.4,
+            clipping_range=(0.01, 100.0))
+        offset = offset.replace(pos=tuple(calib["offset_pos"]), rot=tuple(calib["offset_rot"]))
     setattr(scene_cfg, HEAD_CAMERA["name"], CameraCfg(
         prim_path=HEAD_CAMERA["prim_path"],
         update_period=0.0,
         height=HEAD_CAMERA["height"],
         width=HEAD_CAMERA["width"],
         data_types=["rgb"],
-        spawn=HEAD_CAMERA["lens"],
-        offset=HEAD_CAMERA["offset"],
+        spawn=spawn,
+        offset=offset,
     ))
 
 

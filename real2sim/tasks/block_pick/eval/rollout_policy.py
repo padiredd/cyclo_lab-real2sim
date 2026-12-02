@@ -17,7 +17,7 @@ Usage (inside the container, from the repo root; or real2sim/run.sh --gpu <N> re
         --checkpoint checkpoints/pick-cube-lime-sim-100-leftcam-heavyaug-dp/pretrained_model --name leftcam_50 --episodes 50
 """
 import pathlib, sys; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[4]))  # repo root, so `import real2sim...` works
-from real2sim.common.cli import add_preset_args, expand_presets
+from real2sim.common.cli import add_preset_args, apply_real_sim_args, expand_presets
 import argparse
 import copy
 import dataclasses
@@ -40,6 +40,28 @@ parser.add_argument("--policy", choices=("diffusion", "groot"), default="diffusi
                          "real2sim/infra/groot/groot_server.py (host, GR00T env), queried over TCP.")
 parser.add_argument("--groot_server", default="127.0.0.1:5557", help="host:port of groot_server.py")
 parser.add_argument("--groot_exec", type=int, default=16, help="Ticks executed per GR00T chunk (chunk = 16).")
+parser.add_argument("--deploy", action="store_true",
+                    help="Run the policy as the real robot does (reply from the robot system, 2026-11-17): DDIM 10 steps, "
+                         "async chunks (next chunk requested while executing, --latency_s later spliced at the step "
+                         "closest to the last queued action within --align_window_s, then a --blend_s linear blend; "
+                         "32 actions kept), actions linearly interpolated to the physics rate, no gripper clamp, the "
+                         "deploy patch's ignored state dims (idle right arm + gripper, head, lift, odometry), cv2.resize "
+                         "default interpolation. Use with --real_sim.")
+parser.add_argument("--latency_s", type=float, default=0.6,
+                    help="--deploy: inference latency (robot 2026-11-18: 0.546 s engine on the Orin + JPEG decode/IPC).")
+parser.add_argument("--arm_smooth_ms", type=float, default=None,
+                    help="With --real_dynamics: moving average on the arm targets (the servos' time-based profile).")
+parser.add_argument("--arm_delay_ms", type=float, default=None, help="With --real_dynamics: override the arm delay.")
+parser.add_argument("--refill_margin_s", type=float, default=0.2)
+parser.add_argument("--pin_value", choices=["home", "mid"], default="home",
+                    help="--deploy ablation: widened state dims at the robot's home (robot) or the range midpoint (old sim).")
+parser.add_argument("--keep_mode", choices=["robot", "after"], default="robot",
+                    help="--deploy ablation: keep chunk[best+1:32] (robot) or 32 actions after the join from the 64-step "
+                         "prediction (old sim).")
+parser.add_argument("--align_window_s", type=float, default=0.3)
+parser.add_argument("--blend_s", type=float, default=0.2)
+parser.add_argument("--n_action_steps", type=int, default=0,
+                    help="Diffusion: ticks executed per predicted chunk (0 = the checkpoint's own n_action_steps).")
 parser.add_argument("--task", default="pick up the lime green block with the left arm", help="Language for GR00T.")
 parser.add_argument("--name", required=True, help="Output set name under --out_root.")
 parser.add_argument("--episodes", type=int, default=50)
@@ -167,7 +189,8 @@ def policy_images(scene, sampler, ids):
         h, w = feats[k].shape[1:]
         if tuple(img.shape[1:3]) != (h, w):   # stretch the full view, as the converter did
             a = img.cpu().numpy()
-            imgs[k] = torch.from_numpy(np.stack([cv2.resize(x, (w, h), interpolation=cv2.INTER_AREA) for x in a])).to(img.device)
+            interp = cv2.INTER_LINEAR if args.deploy else cv2.INTER_AREA     # the robot: cv2.resize default
+            imgs[k] = torch.from_numpy(np.stack([cv2.resize(x, (w, h), interpolation=interp) for x in a])).to(img.device)
     return imgs
 
 
@@ -279,6 +302,125 @@ def run_batch(scene, sampler, cfg, pins, gen, side, record, ik=None):
     return picked, steps, chunks, max_lift, frames, trace
 
 
+DEPLOY_IGNORED_DIMS = tuple(range(8, 22))   # idle right arm j1-7 + gripper, head j1-2, lift, odometry x/y/yaw
+# The robot's start / home (initial_state.json of the sim block models, robot reply 2026-11-18) + zero odometry. The
+# deploy patch (_patch_dp2.py) widens every state dim whose training range is < 1e-2 to a 100-wide range around this
+# home, so those dims enter the model at home's normalized value (clamped to [-1, 1]); every other dim is the live state.
+ROBOT_HOME = (-1.5994, 0.4105, -2.3, -1.0982, 2.0193, 0.7225, 0.1107, 0.2577,
+              -1.5994, -0.4105, 2.3, -1.0982, -2.0193, 0.7225, -0.1107, 0.2577,
+              0.7563, 0.0077, -0.0852, 0.0, 0.0, 0.0)
+
+
+def run_batch_deploy(scene, sampler, cfg, pins, gen, record, ik=None):
+    """One episode per env, executed as the real robot executes a policy (robot reply 2026-11-18: control_loop.py,
+    action_chunk_processor.py). All envs share one 15 Hz clock (the 100 Hz stream is the physics-rate interpolation):
+      - a chunk is the first n_action_steps (32) of the 64-step prediction; the first one is waited for and kept whole;
+      - a request starts when < (0.2 s + latency) of actions remain; it arrives latency later;
+      - join: e = round((latency + remaining) * 15); best = argmin_i ||chunk[i] - last queued action||_2 over all 16
+        dims for i in [e-5, e+5] clipped to [0, 31] ([0, 5) if e >= 32); kept = chunk[best+1 : 32], appended after the
+        queue; linear interpolation from kept[0] whose last point is not emitted; 0.2 s blend from the last queued action
+        (a = (i+1)/21 over the first 20 100-Hz points);
+      - pins = the widened state dims: they enter at the robot's home value."""
+    n, dev = scene.num_envs, scene.device
+    keep = 32
+    lat = args.latency_s
+    L = max(1, round(lat * 15))
+    trig = math.ceil((args.refill_margin_s + lat) * 100)                # robot: len(buffer @ 100 Hz) < this
+    W = 5
+    cap = args.max_steps + 8 * keep
+    Q = torch.zeros(n, cap, sampler.action_dim, device=dev)       # raw joint targets, executed in order
+    qlen = torch.zeros(n, dtype=torch.long, device=dev); qpos = torch.zeros(n, dtype=torch.long, device=dev)
+    done = torch.zeros(n, dtype=torch.bool, device=dev); picked = torch.zeros_like(done)
+    chunks = torch.zeros(n, dtype=torch.long, device=dev); steps = torch.zeros(n, dtype=torch.long, device=dev)
+    lift_run = torch.zeros(n, dtype=torch.long, device=dev); max_lift = torch.zeros(n, device=dev)
+    frames = {"cam_left_head": [[] for _ in range(n)], "cam_left_wrist": [[] for _ in range(n)]}
+    trace = [[] for _ in range(n)]
+    ar = torch.arange(n, device=dev)
+    lo, hi = sampler.pre[f"{OBS_STATE}.min"], sampler.pre[f"{OBS_STATE}.max"]
+    home = torch.tensor(ROBOT_HOME, device=dev, dtype=lo.dtype)
+    pin_idx = list(pins)
+    blend_w = torch.clamp((torch.arange(keep, device=dev, dtype=torch.float32) * 100 / 15 + 1) / 21, max=1.0)[:, None]
+
+    def predict(ids):
+        imgs = policy_images(scene, sampler, ids)
+        raw = scene.state22()[ids].clone()
+        if pin_idx:
+            raw[:, pin_idx] = (torch.minimum(torch.maximum(home[pin_idx], lo[pin_idx]), hi[pin_idx])
+                               if args.pin_value == "home" else ((lo + hi) / 2)[pin_idx])
+        state = normalize_state(raw, sampler.pre, pinned=())
+        ims = [sampler.normalize_image(k, imgs[k]) for k in sampler.cfg.image_features]
+        cond = sampler.encode(sampler.make_batch(state, ims))
+        x_t = torch.randn(len(ids), *sampler.noise_shape, device=dev, generator=gen)
+        out = sampler.unnormalize(sampler.sample(cond, x_t))
+        return out if args.keep_mode == "after" else out[:, :keep]     # (k, 32, 16): the robot's chunk, raw
+
+    first = predict(ar)[:, :keep]                                      # waited for, kept whole (last point not emitted)
+    Q[:, :keep - 1] = first[:, :keep - 1]; qlen[:] = keep - 1; chunks += 1
+    pend = None                                                        # (chunk (n, 32, 16), obs tick, delivery tick)
+    for t in range(args.max_steps):
+        alive = ~done
+        remaining = qlen - qpos
+        if pend is None and bool(alive.any()) and float(remaining[alive].min()) * 100 / 15 < trig:
+            c = torch.zeros(n, sampler.horizon if args.keep_mode == "after" else keep, sampler.action_dim, device=dev)
+            c[alive] = predict(alive.nonzero().squeeze(-1))
+            pend = (c, t, t + L)
+        if pend is not None and t >= pend[2]:
+            c, t_obs, _ = pend
+            for i in alive.nonzero().squeeze(-1).tolist():
+                a_last = Q[i, qlen[i] - 1]
+                e = (t - t_obs) + int(remaining[i])                    # chunk index of the queue's end
+                C = c.shape[1]
+                lo_i, hi_i = (0, 4) if e >= C else (max(0, e - W), min(C - 1, e + W))
+                j = lo_i + int(torch.argmin(torch.linalg.norm(c[i, lo_i:hi_i + 1] - a_last, dim=-1)))
+                seg = c[i, j + 1: (j + 1 + keep if args.keep_mode == "after" else keep)].clone()
+                if len(seg) < 2:
+                    continue
+                seg = seg[:-1]                                         # the last point is not emitted
+                seg = a_last + (seg - a_last) * blend_w[:len(seg)]
+                Q[i, qlen[i]: qlen[i] + len(seg)] = seg
+                qlen[i] += len(seg); chunks[i] += 1
+            pend = None
+        cur_i = torch.minimum(qpos, qlen - 1)
+        targets = Q[ar, cur_i]; nxt = Q[ar, torch.minimum(cur_i + 1, qlen - 1)]
+        keep_m = done[:, None]
+        scene.set_arm_targets("l", torch.where(keep_m, scene.targets[:, scene.arm_ids["l"]], targets[:, 0:7]))
+        scene.set_arm_targets("r", torch.where(keep_m, scene.targets[:, scene.arm_ids["r"]], targets[:, 8:15]))
+        for s, k in (("l", 7), ("r", 15)):
+            cur = scene.targets[:, scene.grip_ids[s][0]]
+            scene.set_gripper_targets(s, torch.where(done, cur, targets[:, k]))      # no clamp, as on the robot
+        full_next = scene.targets.clone()
+        full_next[:, scene.arm_ids["l"]] = torch.where(keep_m, full_next[:, scene.arm_ids["l"]], nxt[:, 0:7])
+        full_next[:, scene.arm_ids["r"]] = torch.where(keep_m, full_next[:, scene.arm_ids["r"]], nxt[:, 8:15])
+        for s, k in (("l", 7), ("r", 15)):
+            full_next[:, scene.grip_ids[s]] = torch.where(done[:, None], full_next[:, scene.grip_ids[s]], nxt[:, k:k + 1])
+        scene.set_next_targets(full_next)
+        if record:
+            head = scene.head_image().cpu().numpy()
+            lw = scene.wrist_images()["observation.images.rgb.cam_left_wrist"].cpu().numpy()
+            for i in (~done).nonzero().squeeze(-1).tolist():
+                frames["cam_left_head"][i].append(head[i]); frames["cam_left_wrist"][i].append(lw[i])
+        scene.step()
+        running = ~done
+        if ik is not None:
+            tcp = ik.tcp_pose_w()[0] - scene.origins
+            row = torch.cat([tcp, scene.cube_pose_env()[:, :3], targets[:, 7:8], scene.gripper_joint1("l")[:, None],
+                             scene.cube_lift()[:, None]], -1).cpu().numpy()
+            for i in running.nonzero().squeeze(-1).tolist():
+                trace[i].append(row[i])
+        qpos = torch.minimum(qpos + running.long(), qlen)               # an empty queue holds its last action
+        steps += running.long()
+        lift = scene.cube_lift()
+        max_lift = torch.where(running, torch.maximum(max_lift, lift), max_lift)
+        lift_run = torch.where(running & (lift >= LIFT_THRESH), lift_run + 1, torch.zeros_like(lift_run))
+        picked |= running & (lift_run >= LIFT_TICKS)
+        done |= picked | (steps >= args.max_steps)
+        if done.all():
+            break
+    scene.set_next_targets(None)
+    run_batch.fm_stats = {}
+    return picked, steps, chunks, max_lift, frames, trace
+
+
 def main():
     cfg = CollectConfig(arm="l")
     if args.centre: cfg.sampling.centre = tuple(args.centre)
@@ -290,6 +432,12 @@ def main():
     if args.table_in is not None: cfg.scene.table_raise = table_raise_for_inches(args.table_in)
     if args.cad_gripper: cfg.scene.cad_gripper = True
     if args.wrist_calib: cfg.scene.wrist_calib = os.path.abspath(args.wrist_calib)
+    apply_real_sim_args(args, cfg.scene, cfg.cube)
+    if cfg.scene.real_dynamics is not None and (args.arm_smooth_ms is not None or args.arm_delay_ms is not None):
+        rd = cfg.scene.real_dynamics
+        cfg.scene.real_dynamics = dataclasses.replace(
+            rd, arm_smooth_ms=rd.arm_smooth_ms if args.arm_smooth_ms is None else args.arm_smooth_ms,
+            arm_delay_ms=rd.arm_delay_ms if args.arm_delay_ms is None else args.arm_delay_ms)
     if args.area: cfg.sampling.area = tuple(args.area)
     if args.dr:
         cfg.scene.surroundings = SurroundingsConfig(texture_split=args.dr_split)
@@ -309,8 +457,16 @@ def main():
         print(f"[ROLLOUT] GR00T server {args.groot_server}: {sampler.info}", flush=True)
     else:
         assert args.checkpoint, "--checkpoint is required with --policy diffusion"
+        if args.deploy:                               # the robot's sampler: DDIM, 10 steps
+            args.sampler, args.ddim_steps = "ddim", 10
         sampler = DDIMSampler(args.checkpoint, num_steps=args.ddim_steps, device=device, ddpm=args.sampler == "ddpm")
+        if args.n_action_steps and not args.deploy:
+            sampler.n_action_steps = min(args.n_action_steps, sampler.horizon)
         pins = pinned_dims(sampler, args.pin_below)
+        if args.deploy:
+            sampler.n_action_steps = sampler.horizon  # whole chunks: the splice picks where to join
+            lo_, hi_ = sampler.pre[f"{OBS_STATE}.min"], sampler.pre[f"{OBS_STATE}.max"]
+            pins = tuple(int(i) for i in ((hi_ - lo_).abs() < 1e-2).nonzero().squeeze(-1).tolist())  # the robot's widened dims
     cfg.scene.head_camera = HEAD_KEY in sampler.cfg.image_features or not args.no_video
     points = None
     if args.points:
@@ -340,7 +496,11 @@ def main():
             if n_batches == 1:  # renderer ghost of the block at its spawn position fades slowest after startup
                 for _ in range(3 * cfg.scene.settle_ticks):
                     scene.step()
-            picked, steps, chunks, max_lift, frames, trace = run_batch(scene, sampler, cfg, pins, gen, side, not args.no_video, ik)
+            if args.deploy:
+                picked, steps, chunks, max_lift, frames, trace = run_batch_deploy(scene, sampler, cfg, pins, gen,
+                                                                                  not args.no_video, ik)
+            else:
+                picked, steps, chunks, max_lift, frames, trace = run_batch(scene, sampler, cfg, pins, gen, side, not args.no_video, ik)
             final_pos = scene.cube_pose_env()[:, :3]
             for i in range(n):
                 if ep_id >= args.episodes:

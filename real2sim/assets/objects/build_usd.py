@@ -114,12 +114,16 @@ def bind(prim, mat, purpose=None):
         api.Bind(mat)
 
 
-def physics_material(stage, path, friction, combine):
+def physics_material(stage, path, friction, combine, compliance=None):
+    """compliance: (stiffness N/m, damping N s/m) for a PhysX compliant (soft) contact; None = rigid."""
     mat = UsdShade.Material.Define(stage, path)
     pm = UsdPhysics.MaterialAPI.Apply(mat.GetPrim())
     pm.CreateStaticFrictionAttr(friction); pm.CreateDynamicFrictionAttr(friction); pm.CreateRestitutionAttr(0.0)
     px = PhysxSchema.PhysxMaterialAPI.Apply(mat.GetPrim())
     px.CreateFrictionCombineModeAttr(combine)
+    if compliance:
+        px.CreateCompliantContactStiffnessAttr(float(compliance[0]))
+        px.CreateCompliantContactDampingAttr(float(compliance[1]))
     return mat
 
 
@@ -182,10 +186,14 @@ def build_can(path):
     stage.GetRootLayer().Save()
 
 
-def build_cup(path, hollow=False, c=None, solid_grip=False):
+def build_cup(path, hollow=False, c=None, solid_grip=False, wall=G.CUP_HOLLOW_WALL, torsion=None, compliance=None):
     """hollow=True: floor + thin wall slabs (geometry.cup_hollow_collision_parts) so the rim can be pinched.
     c: cup dimensions (geometry.CUP default; geometry.CUP_HANDOVER for the handover cup, centre of mass scaled with the
-    height). solid_grip: the lower body up to the right hand's grip band is one solid collider (see the geometry function)."""
+    height). solid_grip: the lower body up to the right hand's grip band is one solid collider (see the geometry function).
+    wall: the hollow collider's wall thickness (default 12 mm, thicker than the real 1.5 mm so CaP pinches are robust).
+    torsion: (patch, min_patch) torsional friction radii in m (default CUP_TORSION).
+    compliance: (stiffness, damping) soft contact on the cup (the thin plastic wall and the rubber pads give)."""
+    torsion = torsion or (CUP_TORSION["patch"], CUP_TORSION["min_patch"])
     c = c or G.CUP
     stage, root = new_stage(path, "Cup")
     rigid(root, CUP["mass"], (0.0, 0.0, CUP["com_z"] * c["height"] / G.CUP["height"]))   # (32 solver iterations tried 2026-11-02: rim pinch got WORSE, 30/48 lost)
@@ -194,9 +202,9 @@ def build_cup(path, hollow=False, c=None, solid_grip=False):
     UsdGeom.Xform.Define(stage, "/Cup/visuals")
     for name, (p, t, n, uv) in G.cup_meshes(c=c).items():
         bind(mesh(stage, f"/Cup/visuals/{name}", p, t, n).GetPrim(), plastic)
-    pmat = physics_material(stage, "/Cup/PhysicsMaterial", CUP["friction"], CUP["combine"])
+    pmat = physics_material(stage, "/Cup/PhysicsMaterial", CUP["friction"], CUP["combine"], compliance)
     UsdGeom.Xform.Define(stage, "/Cup/collision")
-    parts = G.cup_hollow_collision_parts(c=c, solid_grip=solid_grip) if hollow else G.cup_collision_parts()   # hollow: floor + wall slabs; else taper + band
+    parts = G.cup_hollow_collision_parts(c=c, solid_grip=solid_grip, wall=wall) if hollow else G.cup_collision_parts()   # hollow: floor + wall slabs; else taper + band
     assert hollow or c is G.CUP, "the solid taper collider is only defined for geometry.CUP"
     for k, pts in enumerate(parts):
         col = mesh(stage, f"/Cup/collision/part{k}", pts, ConvexHull(pts).simplices, double_sided=False)
@@ -206,8 +214,8 @@ def build_cup(path, hollow=False, c=None, solid_grip=False):
         # torsional friction (PhysX has none by default): a pinched or side-gripped cup must not spin about the pad
         # contact normal like a hinge; the real cup, pinched by rubber pads, follows the hand rigidly (cup_basket task)
         pcol = PhysxSchema.PhysxCollisionAPI.Apply(col.GetPrim())
-        pcol.CreateTorsionalPatchRadiusAttr(CUP_TORSION["patch"])
-        pcol.CreateMinTorsionalPatchRadiusAttr(CUP_TORSION["min_patch"])
+        pcol.CreateTorsionalPatchRadiusAttr(torsion[0])
+        pcol.CreateMinTorsionalPatchRadiusAttr(torsion[1])
         bind(col.GetPrim(), pmat, "physics")
     stage.GetRootLayer().Save()
 
@@ -271,12 +279,13 @@ def build_cap(path):
     stage.GetRootLayer().Save()
 
 
-def build_tray(path, geo=None):
+def build_tray(path, geo=None, cutout=True):
+    """cutout False: the weave without its see-through holes (the real-look scenes: basket_opaque*.usda)."""
     geo = G.TRAY if geo is None else geo
     stage, root = new_stage(path, "Tray")
     rigid(root, TRAY_PHYS["mass"], (0.0, 0.0, 0.012))
     UsdGeom.Scope.Define(stage, "/Tray/Looks")
-    weave = surface(stage, "/Tray/Looks/Weave", texture="./textures/weave.png", roughness=0.6, cutout=True)
+    weave = surface(stage, "/Tray/Looks/Weave", texture="./textures/weave.png", roughness=0.6, cutout=cutout)
     rim = surface(stage, "/Tray/Looks/Rim", texture="./textures/bamboo_rim.png", roughness=0.45)
     UsdGeom.Xform.Define(stage, "/Tray/visuals")
     for name, (p, t, n, uv) in G.tray_meshes(geo).items():
@@ -302,9 +311,35 @@ if __name__ == "__main__":
         build_tray(f"{OUT}/basket.usda", G.BASKET)
         print(f"[BUILD] wrote {OUT}/basket.usda", flush=True)
         os._exit(0)
+    if sys.argv[1:] == ["basket_round"]:               # the real basket's rounded top edge (geometry.BASKET_ROUND)
+        build_tray(f"{OUT}/basket_round.usda", G.BASKET_ROUND)
+        build_tray(f"{OUT}/basket_round_opaque.usda", G.BASKET_ROUND, cutout=False)
+        print(f"[BUILD] wrote {OUT}/basket_round.usda, basket_round_opaque.usda", flush=True)
+        os._exit(0)
     if sys.argv[1:] == ["cup_handover"]:               # the handover task's cup (6.25 in tall), pinchable rim + solid grip
         build_cup(f"{OUT}/cup_handover.usda", hollow=True, c=G.CUP_HANDOVER, solid_grip=True)
         print(f"[BUILD] wrote {OUT}/cup_handover.usda", flush=True)
+        os._exit(0)
+    if sys.argv[1:2] == ["cup_handover_real"]:          # replay test: the real cup as the real camera frames see it
+        # args: [footprint scale (default 1.15, replay_test fit_objects.py), wall m (default 0.003)]: same height,
+        # top/bottom diameters x scale, a thin collider wall so the left pinch closes like the real one (1.135)
+        # optional 4th arg: torsional patch radius (m; min = 0.6 x it), default CUP_TORSION; "-" = default
+        # optional soft=<N/m>: soft contact (damping 20 N s/m); the replays matched the right hand's stop at 3000
+        pos = [a for a in sys.argv[2:] if "=" not in a]
+        kw = dict(a.split("=", 1) for a in sys.argv[2:] if "=" in a)
+        s = float(pos[0]) if len(pos) > 0 else 1.15
+        w = float(pos[1]) if len(pos) > 1 else 0.003
+        tp = float(pos[2]) if len(pos) > 2 and pos[2] != "-" else None
+        soft = float(kw["soft"]) if "soft" in kw else None
+        c = dict(G.CUP_HANDOVER, top_d=G.CUP_HANDOVER["top_d"] * s, bottom_d=G.CUP_HANDOVER["bottom_d"] * s)
+        name = "cup_handover_real.usda" if (s, w) == (1.15, 0.003) else f"cup_handover_real_x{s:.2f}_w{w * 1000:.0f}mm.usda"
+        if tp is not None:
+            name = name.replace(".usda", f"_t{tp * 1000:.0f}mm.usda")
+        if soft is not None:
+            name = name.replace(".usda", f"_soft{soft:.0f}.usda")
+        build_cup(f"{OUT}/{name}", hollow=True, c=c, solid_grip=True, wall=w, torsion=(tp, 0.6 * tp) if tp else None,
+                  compliance=(soft, 20.0) if soft else None)
+        print(f"[BUILD] wrote {OUT}/{name} (footprint x{s}, wall {w * 1000:.1f} mm)", flush=True)
         os._exit(0)
     if sys.argv[1:] == ["cup_hollow"]:                 # just the pinchable cup (cup_basket task)
         build_cup(f"{OUT}/cup_hollow.usda", hollow=True)

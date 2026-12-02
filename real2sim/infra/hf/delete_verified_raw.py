@@ -35,12 +35,13 @@ def handle(name):
     return True
 
 
-log("watching for VERIFIED raw uploads")
+NAMES = sys.argv[1:] or list(u.GROUPS)          # only these groups (default: all)
+log(f"watching for VERIFIED raw uploads: {NAMES}")
 while True:
     running = uploader_running()
-    for name in u.GROUPS: handle(name)
+    for name in NAMES: handle(name)
     if not running: break
     time.sleep(60)
-pending = [n for n in u.GROUPS if not (u.OUT / f"{n}.DELETED").exists()]
+pending = [n for n in NAMES if not (u.OUT / f"{n}.DELETED").exists()]
 log(f"done; not deleted (not verified or skipped): {pending}")
 log(subprocess.run(["df", "-h", "/mount/scratch4"], capture_output=True, text=True).stdout.splitlines()[-1])

@@ -1,0 +1,505 @@
+{
+ "render": {
+  "/rtx/post/tonemap/op": 1,
+  "/rtx/reflections/enabled": true,
+  "/rtx/indirectDiffuse/enabled": true,
+  "/rtx/ambientOcclusion/enabled": true
+ },
+ "attrs": [
+  {
+   "prim": "{env}/Robot/ffw_sg2_follower/head_link2/head_cam",
+   "attr": "horizontalAperture",
+   "value": 20.810529136765627
+  },
+  {
+   "prim": "{env}/Robot/ffw_sg2_follower/head_link2/head_cam",
+   "attr": "verticalAperture",
+   "value": 11.643986540809339
+  },
+  {
+   "prim": "{env}/Robot/ffw_sg2_follower/head_link2/head_cam",
+   "attr": "horizontalApertureOffset",
+   "value": 0.22969002173718764
+  },
+  {
+   "prim": "{env}/Robot/ffw_sg2_follower/head_link2/head_cam",
+   "attr": "verticalApertureOffset",
+   "value": -0.16902361313759934
+  },
+  {
+   "prim": "{env}/Robot/ffw_sg2_follower/arm_l_link7/camera_l_bottom_screw_frame/camera_l_link/left_wrist_cam",
+   "attr": "horizontalAperture",
+   "value": 20.31424987319718
+  },
+  {
+   "prim": "{env}/Robot/ffw_sg2_follower/arm_l_link7/camera_l_bottom_screw_frame/camera_l_link/left_wrist_cam",
+   "attr": "verticalAperture",
+   "value": 11.51323907176355
+  },
+  {
+   "prim": "{env}/Robot/ffw_sg2_follower/arm_l_link7/camera_l_bottom_screw_frame/camera_l_link/left_wrist_cam",
+   "attr": "horizontalApertureOffset",
+   "value": -0.038654567919093594
+  },
+  {
+   "prim": "{env}/Robot/ffw_sg2_follower/arm_l_link7/camera_l_bottom_screw_frame/camera_l_link/left_wrist_cam",
+   "attr": "verticalApertureOffset",
+   "value": -0.10675171210998116
+  },
+  {
+   "prim": "{env}/Robot/ffw_sg2_follower/arm_r_link7/camera_r_bottom_screw_frame/camera_r_link/right_wrist_cam",
+   "attr": "horizontalAperture",
+   "value": 20.310881401789825
+  },
+  {
+   "prim": "{env}/Robot/ffw_sg2_follower/arm_r_link7/camera_r_bottom_screw_frame/camera_r_link/right_wrist_cam",
+   "attr": "verticalAperture",
+   "value": 11.512654926157111
+  },
+  {
+   "prim": "{env}/Robot/ffw_sg2_follower/arm_r_link7/camera_r_bottom_screw_frame/camera_r_link/right_wrist_cam",
+   "attr": "horizontalApertureOffset",
+   "value": -0.16598876213524072
+  },
+  {
+   "prim": "{env}/Robot/ffw_sg2_follower/arm_r_link7/camera_r_bottom_screw_frame/camera_r_link/right_wrist_cam",
+   "attr": "verticalApertureOffset",
+   "value": 0.06054697103248162
+  },
+  {
+   "prim": "{env}/Robot/ffw_sg2_follower/head_link2/head_cam",
+   "attr": "xformOp:translate",
+   "value": [
+    0.046863715858815685,
+    0.031395123555024065,
+    -0.02740534303564319
+   ]
+  },
+  {
+   "prim": "{env}/Robot/ffw_sg2_follower/head_link2/head_cam",
+   "attr": "xformOp:orient",
+   "value": [
+    0.5083319274712648,
+    0.49534690056120634,
+    -0.49893084691037237,
+    -0.49729076969018227
+   ]
+  },
+  {
+   "prim": "{env}/Robot/ffw_sg2_follower/arm_l_link7/camera_l_bottom_screw_frame/camera_l_link/left_wrist_cam",
+   "attr": "xformOp:translate",
+   "value": [
+    0.0028764612956602813,
+    0.006768898110690524,
+    0.006046928246844496
+   ]
+  },
+  {
+   "prim": "{env}/Robot/ffw_sg2_follower/arm_l_link7/camera_l_bottom_screw_frame/camera_l_link/left_wrist_cam",
+   "attr": "xformOp:orient",
+   "value": [
+    0.5131758839112451,
+    0.489669123393662,
+    -0.49208545884897953,
+    -0.5047044312824923
+   ]
+  },
+  {
+   "prim": "{env}/Robot/ffw_sg2_follower/arm_r_link7/camera_r_bottom_screw_frame/camera_r_link/right_wrist_cam",
+   "attr": "xformOp:translate",
+   "value": [
+    0.0007109953375465383,
+    0.008181868200833567,
+    -3.371124886782399e-06
+   ]
+  },
+  {
+   "prim": "{env}/Robot/ffw_sg2_follower/arm_r_link7/camera_r_bottom_screw_frame/camera_r_link/right_wrist_cam",
+   "attr": "xformOp:orient",
+   "value": [
+    0.49320998912273134,
+    0.500648093270344,
+    -0.4965544461118758,
+    -0.5094399624890575
+   ]
+  }
+ ],
+ "dome": {
+  "intensity": 17.97691310350838,
+  "color": [
+   1,
+   1,
+   1
+  ]
+ },
+ "ceiling": [
+  null,
+  null
+ ],
+ "lights": [
+  {
+   "name": "panelL",
+   "type": "rect",
+   "pos": [
+    2.262934866694606,
+    0.9095470048848695,
+    3.1727079372676528
+   ],
+   "width": 1.0003622411300848,
+   "height": 0.1973977706203286,
+   "intensity": 166218.5752611362
+  },
+  {
+   "name": "panelR",
+   "type": "rect",
+   "pos": [
+    1.718220095014559,
+    -1.7909766209751037,
+    3.1727079372676528
+   ],
+   "width": 1.0003622411300848,
+   "height": 0.1973977706203286,
+   "intensity": 136341.30201786725
+  }
+ ],
+ "shaders": [
+  {
+   "prim": "{env}/Table/material/Shader",
+   "inputs": {
+    "diffuseColor": [
+     0.2904824710511551,
+     0.2904824710511551,
+     0.2904824710511551
+    ],
+    "roughness": 0.3082665950497203,
+    "ior": 1.6214992141919464,
+    "clearcoat": 0.35934672966828934,
+    "clearcoatRoughness": 0.015523065905739722
+   }
+  },
+  {
+   "prim": "{env}/Board/geometry/material/Shader",
+   "inputs": {
+    "diffuseColor": [
+     0.613234112508158,
+     0.613234112508158,
+     0.613234112508158
+    ]
+   }
+  },
+  {
+   "prim": "{env}/Rod/geometry/material/Shader",
+   "inputs": {
+    "diffuseColor": [
+     0.02765,
+     0.0395,
+     0.2133
+    ],
+    "roughness": 0.6519632823642503
+   }
+  },
+  {
+   "prim": "{env}/PinkCube/geometry/material/Shader",
+   "inputs": {
+    "diffuseColor": [
+     0.237,
+     0.3002,
+     0.0711
+    ],
+    "roughness": 0.9
+   }
+  },
+  {
+   "prim": "{env}/Cup/Looks/Plastic/Surface",
+   "inputs": {
+    "diffuseColor": [
+     0.0474,
+     0.1501,
+     0.474
+    ]
+   }
+  },
+  {
+   "prim": "{env}/Tray/Looks/Weave/Texture",
+   "inputs": {
+    "scale": [
+     1.1218,
+     1.2798,
+     1.58,
+     1.0
+    ]
+   }
+  },
+  {
+   "prim": "{env}/Tray/Looks/Rim/Texture",
+   "inputs": {
+    "scale": [
+     1.1218,
+     1.2798,
+     1.58,
+     1.0
+    ]
+   }
+  }
+ ],
+ "robot": {
+  "Looks/material_plastic/Shader": {
+   "scale:diffuse_color_constant": 0.957973126670469
+  },
+  "cad/Looks/Black/Shader": {
+   "diffuseColor": [
+    0.006610714727649999,
+    0.006610714727649999,
+    0.006610714727649999
+   ],
+   "roughness": 0.45289615463513205
+  }
+ },
+ "hide": [
+  "{env}/Table/robotis_aiworker_table"
+ ],
+ "boxes": [
+  {
+   "name": "tape_left",
+   "center": [
+    0.7710355574295734,
+    0.782,
+    0.7437
+   ],
+   "size": [
+    0.05,
+    0.06,
+    0.002
+   ],
+   "color": [
+    0.62,
+    0.62,
+    0.62
+   ],
+   "roughness": 0.7,
+   "semantic": "board"
+  },
+  {
+   "name": "tape_right",
+   "center": [
+    0.7756289184957688,
+    -0.726,
+    0.7437
+   ],
+   "size": [
+    0.05,
+    0.06,
+    0.002
+   ],
+   "color": [
+    0.62,
+    0.62,
+    0.62
+   ],
+   "roughness": 0.7,
+   "semantic": "board"
+  }
+ ],
+ "post": {
+  "cam_left_head": {
+   "distort": true,
+   "color": {
+    "matrix": [
+     [
+      0.89076,
+      0.02099,
+      0.08825,
+      0.0
+     ],
+     [
+      -0.18187,
+      1.06548,
+      0.11639,
+      0.0
+     ],
+     [
+      -0.21792,
+      -0.13948,
+      1.3574,
+      0.0
+     ]
+    ],
+    "degree": 2,
+    "coef": [
+     [
+      -0.01605,
+      0.92631,
+      -0.01748
+     ],
+     [
+      -0.01833,
+      0.93673,
+      -0.02097
+     ],
+     [
+      -0.01485,
+      0.93717,
+      -0.02802
+     ]
+    ]
+   },
+   "blur_sigma": 0.0,
+   "auto_exposure": {
+    "target": 0.2205,
+    "strength": 0.692,
+    "range": [
+     0.5,
+     2.5
+    ],
+    "corr": -0.76
+   }
+  },
+  "cam_left_wrist": {
+   "distort": true,
+   "color": {
+    "matrix": [
+     [
+      1.09014,
+      -0.03674,
+      -0.0534,
+      0.0
+     ],
+     [
+      0.01157,
+      0.9852,
+      0.00323,
+      0.0
+     ],
+     [
+      -0.0958,
+      -0.04569,
+      1.14149,
+      0.0
+     ]
+    ],
+    "degree": 2,
+    "coef": [
+     [
+      -0.03513,
+      0.91654,
+      -0.08507
+     ],
+     [
+      -0.02037,
+      0.90329,
+      -0.09745
+     ],
+     [
+      -0.03772,
+      0.92417,
+      -0.08394
+     ]
+    ]
+   },
+   "blur_sigma": 0.0,
+   "auto_exposure": {
+    "target": 0.1905,
+    "strength": 0.965,
+    "range": [
+     0.5,
+     2.5
+    ],
+    "corr": -0.86
+   }
+  },
+  "cam_right_wrist": {
+   "distort": true,
+   "color": {
+    "matrix": [
+     [
+      0.89976,
+      0.04523,
+      0.05501,
+      0.0
+     ],
+     [
+      -0.08718,
+      1.12612,
+      -0.03893,
+      0.0
+     ],
+     [
+      -0.1666,
+      -0.00156,
+      1.16816,
+      0.0
+     ]
+    ],
+    "degree": 2,
+    "coef": [
+     [
+      -0.05181,
+      0.9008,
+      -0.05911
+     ],
+     [
+      -0.03882,
+      0.88936,
+      -0.06989
+     ],
+     [
+      -0.05664,
+      0.90197,
+      -0.05236
+     ]
+    ]
+   },
+   "blur_sigma": 0.0,
+   "auto_exposure": {
+    "target": 0.1761,
+    "strength": 1.0,
+    "range": [
+     0.5,
+     2.5
+    ],
+    "corr": -0.93
+   }
+  }
+ },
+ "room": {
+  "dir": "real2sim/assets/real_look/room_rod",
+  "gains": {
+   "board": 0.75
+  }
+ },
+ "rooms": {
+  "cup": "real2sim/assets/real_look/room_cup",
+  "rod": "real2sim/assets/real_look/room_rod"
+ },
+ "_about": "Fitted to the real frames by real2sim/replay_test/look (README there). Colour data under 'post' is for BGR images. Built by assemble_look.py from: data_local/replay_test/look/lights_lt2.look, data_local/replay_test/look/colors_col3.look, data_local/replay_test/look/layout_cup.look | rod-session layout (the robot stood 1.2 cm further left relative to the table) and lab background. | basket: use basket_opaque.usda (the weave without see-through holes) with this look. | 2026-11-17: table clear coat + lamp size/brightness from problems/table_finish.py (tf1), object and robot colours x0.79 for the brighter lamps.",
+ "table": {
+  "_about": "Measured 2026-11-17 (replay_test/look/README.md 'Table geometry'): edges from the head camera's clean background (stereo-checked) and the wrist cameras; the far edge is where the board stands. Used for the physics (common/real_table.py) and the picture (look_apply.add_table, bake_room --table). Board height = the user's 13.5 in (user decision 2026-11-17; the head image's top edge would ask for 0.375 at lean 20).",
+  "top_z": 0.743,
+  "x": [
+   0.131,
+   0.93
+  ],
+  "y": [
+   -0.756,
+   0.812
+  ],
+  "thickness": 0.03,
+  "board": {
+   "foot_x": 0.92,
+   "thickness": 0.01,
+   "lean_deg": 20.0,
+   "height": 0.343,
+   "y": [
+    -0.736,
+    0.808
+   ],
+   "tape": 0.035
+  },
+  "strip": {
+   "x": [
+    0.87,
+    0.92
+   ]
+  }
+ }
+}

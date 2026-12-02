@@ -12,6 +12,8 @@
 #   SEED_BASE      default 10000
 #   TABLE_DZ       space-separated table-height offsets in m, cycled over the parts (e.g. "-0.02 -0.01 0 0.01 0.02");
 #                  unset = no --table_dz
+#   PART_TIMEOUT   seconds after which a part is killed (run.sh --timeout; a hung Isaac start would otherwise hold its
+#                  worker for run.sh's default 4 h); unset = run.sh's default
 #
 # Example (the region10k recipe, 100 parts x 100 demos on GPUs 4 and 5):
 #   echo "1 100" > data_local/logs/region.queue
@@ -33,7 +35,7 @@ while true; do
   extra=(--seed $(( ${SEED_BASE:-10000} + p )))
   [ ${#dz[@]} -gt 0 ] && extra+=(--table_dz "${dz[$(( (p - 1) % ${#dz[@]} ))]}")
   echo "$(date -u +%FT%TZ) gpu $gpu start $name ${extra[*]}" >> "$qlog"
-  real2sim/run.sh --gpu "$gpu" --name "$name" "$@" --name "$name" "${extra[@]}" > /dev/null
+  real2sim/run.sh --gpu "$gpu" --name "$name" ${PART_TIMEOUT:+--timeout "$PART_TIMEOUT"} "$@" --name "$name" "${extra[@]}" > /dev/null
   echo "$(date -u +%FT%TZ) gpu $gpu end $name: $(grep -a '^\[COLLECT\] done' "data_local/logs/$name.log" | tail -1)" >> "$qlog"
 done
 echo "$(date -u +%FT%TZ) gpu $gpu queue empty" >> "$qlog"

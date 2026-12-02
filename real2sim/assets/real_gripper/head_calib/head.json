@@ -1,0 +1,28 @@
+{
+ "offset_pos": [
+  0.044409,
+  0.028411,
+  -0.031619
+ ],
+ "offset_rot": [
+  0.5059304,
+  0.4915175,
+  -0.5019957,
+  -0.5004451
+ ],
+ "rotvec_deg": [
+  -0.7369999885559082,
+  -0.28600001335144043,
+  0.9150000214576721
+ ],
+ "translation_mm": [
+  -13.75,
+  -1.590000033378601,
+  -9.979999542236328
+ ],
+ "iou_before": 0.5301,
+ "iou_after": 0.6415,
+ "frames": 24,
+ "lens": "real ZED camera_info",
+ "source": "real2sim/replay_test/fit_head_cam.py on 24 real head frames of rod-pick episodes 0-21 (2026-11-14); checked on block (IoU 0.736 -> refit 0.739) and cup (0.714 -> 0.723) episodes"
+}

@@ -227,6 +227,8 @@ def cup_hollow_collision_parts(segments=24, wall=CUP_HOLLOW_WALL, band=CUP_HOLLO
 TRAY = dict(top=0.280, top_radius=0.045, base=0.245, base_radius=0.030, height=0.050, floor_z=0.004,
             rim_width=0.007, rim_height=0.012, wall_rings=6, perimeter_points=160)
 BASKET = dict(TRAY, height=0.0826)   # cup_basket task: the same woven tray, 3.25 in tall (user measurement 2026-11-02)
+BASKET_ROUND = dict(BASKET, fillet=0.025)   # the real basket's base (the top, upturned) curves into its walls
+                                            # (real head / wrist frames, 2026-11-17; replay_test/look/README.md)
 WEAVE_TILE_M = 0.0436            # m per weave texture tile (4 periods of 1.09 cm, textures.py)
 RIM_TILE_M = 0.30                # m of rim per rim texture repeat
 
@@ -266,13 +268,28 @@ def tray_meshes(t=TRAY):
     # walls: rings from the floor outline up to the bottom of the rim, flaring out (a slight outward bulge)
     z_top = t["height"] - t["rim_height"] / 2
     rings, rnorm, lens = [], [], []
+    fil = t.get("fillet", 0.0)
+    if fil > 0:   # the floor (the top of the upturned basket) curves into the walls with this radius
+        ring, _, _ = rounded_square(t["base"] - 2 * fil, max(0.004, t["base_radius"] - fil), n)
+        pts = np.r_[[[0.0, 0.0]], ring]
+        out["floor"] = (np.c_[pts, np.full(len(pts), t["floor_z"])], tris, np.tile([0.0, 0.0, 1.0], (len(pts), 1)),
+                        pts / WEAVE_TILE_M)
+        for phi in np.radians(np.linspace(0.0, 90.0, 7)[:-1]):        # quarter circle, floor -> wall (wall row 0)
+            size = t["base"] - 2 * fil * (1 - math.sin(phi))
+            radius = max(0.004, t["base_radius"] - fil * (1 - math.sin(phi)))
+            r2, n2, L = rounded_square(size, radius, n)
+            rings.append(np.c_[r2, np.full(n, t["floor_z"] + fil * (1 - math.cos(phi)))])
+            rnorm.append(n2 * math.sin(phi)); lens.append(L)
     for i in range(t["wall_rings"]):
         f = i / (t["wall_rings"] - 1)
         g = f ** 0.85                                                  # flare a bit faster near the top
         size = t["base"] + (t["top"] - t["rim_width"] - t["base"]) * g
         radius = t["base_radius"] + (t["top_radius"] - t["base_radius"]) * g
+        z = t["floor_z"] + (z_top - t["floor_z"]) * f
+        if fil > 0 and z < t["floor_z"] + fil:                         # this part of the wall is the fillet now
+            continue
         r2, n2, L = rounded_square(size, radius, n)
-        rings.append(np.c_[r2, np.full(n, t["floor_z"] + (z_top - t["floor_z"]) * f)]); rnorm.append(n2); lens.append(L)
+        rings.append(np.c_[r2, np.full(n, z)]); rnorm.append(n2); lens.append(L)
     rings = np.asarray(rings)                                          # (R, n, 3)
     slant = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(rings, axis=0), axis=2).mean(1))]
     L_mid = lens[len(lens) // 2]
@@ -280,7 +297,8 @@ def tray_meshes(t=TRAY):
     P, N, UV, T = [], [], [], []
     for i in range(len(rings)):
         for c_i, k in enumerate(cols):
-            P.append(rings[i, k]); N.append([*rnorm[i][k], 0.0])
+            nxy = rnorm[i][k]
+            P.append(rings[i, k]); N.append([*nxy, -math.sqrt(max(0.0, 1.0 - float(nxy @ nxy)))])
             UV.append([(c_i / n) * L_mid / WEAVE_TILE_M, slant[i] / WEAVE_TILE_M])
     W = len(cols)
     for i in range(len(rings) - 1):
@@ -318,12 +336,26 @@ def tray_colliders(t=TRAY, thickness=0.006):
     flare = (top - base) / 2
     tilt = math.degrees(math.atan2(flare, h))
     slant = math.hypot(flare, h)
-    out = [("floor", np.array([0.0, 0.0, t["floor_z"] / 2]), np.array([base, base, t["floor_z"]]), np.zeros(3))]
+    fil = t.get("fillet", 0.0)
+    out = [("floor", np.array([0.0, 0.0, t["floor_z"] / 2]), np.array([base - 2 * fil, base - 2 * fil, t["floor_z"]]),
+            np.zeros(3))]
     for name, ax, sign in (("wall_px", 0, 1), ("wall_nx", 0, -1), ("wall_py", 1, 1), ("wall_ny", 1, -1)):
-        c = np.zeros(3); c[ax] = sign * (base / 2 + flare / 2 + thickness / 2); c[2] = h / 2
-        size = np.array([thickness, (base + top) / 2, slant]) if ax == 0 else np.array([(base + top) / 2, thickness, slant])
+        hz = h - (fil if fil > 0 else 0.0)                              # with a fillet the walls start at its top
+        zc = h - hz / 2
+        off = flare * (zc / h)                                          # the slanted wall's outward offset at zc
+        c = np.zeros(3); c[ax] = sign * (base / 2 + off + thickness / 2); c[2] = zc
+        sl = math.hypot(flare * hz / h, hz)
+        size = np.array([thickness, (base + top) / 2, sl]) if ax == 0 else np.array([(base + top) / 2, thickness, sl])
         rot = np.array([0.0, sign * tilt, 0.0]) if ax == 0 else np.array([-sign * tilt, 0.0, 0.0])
         out.append((name, c, size, rot))
+        if fil > 0:   # the fillet as a 45 deg chamfer from the floor's edge (inset fil, z 0) to the wall's foot (z fil),
+            # its outer face on that line like the floor's and the walls' outer faces
+            k = thickness / 2 * math.sqrt(0.5)
+            c = np.zeros(3); c[ax] = sign * (base / 2 - fil / 2 + k); c[2] = fil / 2 - k
+            w = fil * math.sqrt(2.0) + thickness
+            size = np.array([thickness, base - 2 * fil, w]) if ax == 0 else np.array([base - 2 * fil, thickness, w])
+            rot = np.array([0.0, sign * 45.0, 0.0]) if ax == 0 else np.array([-sign * 45.0, 0.0, 0.0])
+            out.append((name.replace("wall", "chamfer"), c, size, rot))
     return out
 
 

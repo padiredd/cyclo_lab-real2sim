@@ -24,7 +24,7 @@ import torch
 import isaaclab.sim as sim_utils
 from isaaclab.assets import AssetBaseCfg, RigidObjectCfg
 
-from real2sim.common.env import build_env_cfg                      # noqa: E402  shared scene config
+from real2sim.common.env import SceneVariation, build_env_cfg      # noqa: E402  shared scene config
 from real2sim.common.policy.sampler import STATE_JOINTS                    # noqa: E402  the 19 state joints, real order
 from real2sim.common.cameras import WRIST_CAMERAS, HEAD_CAMERA, add_head_camera, rod_rot_with_yaw  # noqa: E402
 
@@ -86,7 +86,9 @@ def cube_cfg(cube: CubeConfig) -> RigidObjectCfg:
             mass_props=sim_utils.MassPropertiesCfg(mass=cube.mass),
             collision_props=sim_utils.CollisionPropertiesCfg(),
             physics_material=sim_utils.RigidBodyMaterialCfg(
-                static_friction=cube.friction, dynamic_friction=cube.friction, friction_combine_mode="max"),
+                static_friction=cube.friction, dynamic_friction=cube.friction, friction_combine_mode="max",
+                compliant_contact_stiffness=cube.compliance[0] if cube.compliance else 0.0,
+                compliant_contact_damping=cube.compliance[1] if cube.compliance else 0.0),
             visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=tuple(cube.color)),
         ),
         init_state=RigidObjectCfg.InitialStateCfg(pos=(0.5, 0.3, cube.spawn_z), rot=(1.0, 0.0, 0.0, 0.0)),
@@ -107,7 +109,7 @@ def board_cfgs(board: BoardConfig) -> dict:
         """Board-frame offset (x through the board, z up the board, from the bottom-edge centre) to world x, z."""
         return x0 + dx * math.cos(th) + dz * math.sin(th), z0 - dx * math.sin(th) + dz * math.cos(th)
 
-    def cuboid(size, color, x, z, y=0.0, r=rot, collide=False):
+    def cuboid(size, color, x, z, y=board.center_y, r=rot, collide=False):
         return AssetBaseCfg(
             prim_path="{ENV_REGEX_NS}/Board" + ("" if collide else f"Tape{len(cfgs)}"),
             spawn=sim_utils.CuboidCfg(
@@ -117,6 +119,8 @@ def board_cfgs(board: BoardConfig) -> dict:
 
     cfgs = {}
     cfgs["board"] = cuboid((t, L, h), board.face_color, *world(0.0, h / 2), collide=True)
+    if not board.tapes:
+        return cfgs
     tape_dx = -(t / 2 + 0.001)                             # 2 mm tape layer on the robot-facing face
     cfgs[f"board_tape_{len(cfgs)}"] = cuboid((0.002, L, w), board.bottom_tape_color, *world(tape_dx, w / 2))
     flat, zt = (1.0, 0.0, 0.0, 0.0), z0 + 0.003           # tape on the table: 3 mm thick, clear of the cloth mesh
@@ -137,6 +141,21 @@ def board_cfgs(board: BoardConfig) -> dict:
     return cfgs
 
 
+def raise_table_and_board(env_cfg, table_raise, board: BoardConfig | None):
+    """Raise the env's table by table_raise (m) and add the far-edge board (raised with it), for env configs built
+    outside PickCubeScene (the rod-pick env); PickCubeScene does the same for its own scenes."""
+    if table_raise:
+        table = env_cfg.scene.table
+        x, y, z = table.init_state.pos
+        env_cfg.scene.table = table.replace(init_state=table.init_state.replace(pos=(x, y, z + table_raise)))
+        if board is not None:
+            board = dataclasses.replace(board, base_z=board.base_z + table_raise,
+                                        patch_profile=tuple((py, pz + table_raise) for py, pz in board.patch_profile))
+    if board is not None:
+        for name, c in board_cfgs(board).items():
+            setattr(env_cfg.scene, name, c)
+
+
 class PickCubeScene:
     def __init__(self, num_envs, device, cube: CubeConfig = CubeConfig(), scene: SceneConfig = SceneConfig(),
                  task="Cyclo-Reach-FFW-BG2-v0", cfg_hook=None):
@@ -147,7 +166,8 @@ class PickCubeScene:
                      for side in ("left", "right")}
         env_cfg = build_env_cfg(num_envs, device, wrist_rot90=scene.wrist_rot90, wrist_yaw_deg=scene.wrist_yaw_deg,
                                 gripper_armature=scene.gripper_armature, task=task, env_spacing=scene.env_spacing,
-                                wrist_calib=calib)
+                                wrist_calib=calib, real_dynamics=scene.real_dynamics,
+                                variation=SceneVariation(light_scale=scene.light_scale))
         env_cfg.scene.rod = None
         if scene.robot == "sg2":
             use_sg2(env_cfg, scene)
@@ -167,8 +187,13 @@ class PickCubeScene:
         if board is not None:
             for name, c in board_cfgs(board).items():
                 setattr(env_cfg.scene, name, c)
+        if scene.real_look:     # the measured real table and board from the look file (physics; the look draws the top)
+            from real2sim.common.real_table import apply_real_table, load_spec
+            table_spec = load_spec(scene.real_look)
+            if table_spec:
+                apply_real_table(env_cfg, table_spec)
         if scene.head_camera:
-            add_head_camera(env_cfg.scene)
+            add_head_camera(env_cfg.scene, calib=json.load(open(scene.head_calib)) if scene.head_calib else None)
             if scene.robot == "sg2":
                 env_cfg.scene.head_cam.prim_path = sg2_path(env_cfg.scene.head_cam.prim_path)
         if cfg_hook is not None:
@@ -217,8 +242,15 @@ class PickCubeScene:
             from real2sim.common.randomization.scene_rand import CubeLookRandomizer
             self.randomizers["cube"] = CubeLookRandomizer(paths, cube.color, scene.cube_rand, self.device)
         self.dr_info = [{} for _ in range(self.num_envs)]
+        self.real_look = None
+        if scene.real_look:     # lights, materials, lens, mounts, lab room fitted to the real frames + image pipeline
+            from real2sim.common.real_look import RealLook
+            self.real_look = RealLook(paths, scene.real_look, self.device)
         self.env.reset()
         self._warmup_textures()
+        if self.real_look is not None:      # the look's textures and lights need frames to load and settle
+            for _ in range(30):
+                self.unwrapped.sim.render()
 
     def _warmup_textures(self, ticks=4):
         """Show every texture material once, spread over the envs, so the renderer has loaded them all before the first
@@ -250,6 +282,10 @@ class PickCubeScene:
         self.exec_offset = None
         self.robot.write_joint_state_to_sim(q, torch.zeros_like(q))
         self.targets = q.clone()
+        for term in self.terms:              # delayed actions (real_dynamics): drop the last episode's queued targets
+            t = self.unwrapped.action_manager.get_term(term)
+            if hasattr(t, "flush"):
+                t.flush()
         pose = torch.zeros(n, 7, device=dev)
         pose[:, 0] = cube_xy_yaw[:, 0] + self.origins[:, 0]
         pose[:, 1] = cube_xy_yaw[:, 1] + self.origins[:, 1]
@@ -274,11 +310,20 @@ class PickCubeScene:
         return self.targets[:, self.action_ids]
 
     def wrist_images(self):
-        return {key: torch.rot90(self.unwrapped.scene[cam["name"]].data.output["rgb"][..., :3],
-                                 k=self.scene_cfg.wrist_rot90, dims=(1, 2)) for key, cam in WRIST_CAMERAS.items()}
+        """{policy key: (N, H, W, 3) uint8}, turned to portrait like the real wrist videos; with a real look, after
+        that camera's lens distortion and colour response."""
+        sc = self.unwrapped.scene
+        present = set(sc.keys())                    # a camera can be left out of the scene (toy throw --no_right_cam)
+        out = {key: torch.rot90(sc[cam["name"]].data.output["rgb"][..., :3],
+                                k=self.scene_cfg.wrist_rot90, dims=(1, 2))
+               for key, cam in WRIST_CAMERAS.items() if cam["name"] in present}
+        if self.real_look is not None:
+            out = {key: self.real_look.image(WRIST_CAMERAS[key]["name"], img) for key, img in out.items()}
+        return out
 
     def head_image(self):
-        return self.unwrapped.scene[HEAD_CAMERA["name"]].data.output["rgb"][..., :3]
+        img = self.unwrapped.scene[HEAD_CAMERA["name"]].data.output["rgb"][..., :3]
+        return self.real_look.image(HEAD_CAMERA["name"], img) if self.real_look is not None else img
 
     def cube_pose_env(self):
         return torch.cat([self.cube.data.root_pos_w - self.origins, self.cube.data.root_quat_w], -1)
@@ -310,6 +355,16 @@ class PickCubeScene:
         if self.exec_offset is None:
             self.exec_offset = torch.zeros_like(self.targets)
         self.exec_offset[:, self.arm_ids[side]] = off7
+
+    def set_next_targets(self, next_targets):
+        """Real-robot deployment: the next control step's targets (same layout as self.targets), so the physics steps
+        of the coming step move linearly from this step's targets toward them (the robot interpolates its 15 Hz
+        actions to 100 Hz). None = hold each step's targets. Needs the delayed action terms (real_dynamics)."""
+        am = self.unwrapped.action_manager
+        for n in self.terms:
+            term = am.get_term(n)
+            if hasattr(term, "interp_next"):
+                term.interp_next = None if next_targets is None else next_targets[:, self.term_joint_ids[n]]
 
     def step(self):
         sent = self.targets if self.exec_offset is None else self.targets + self.exec_offset

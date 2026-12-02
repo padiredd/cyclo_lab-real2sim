@@ -12,7 +12,7 @@ Usage (inside the container, from the repo root; or real2sim/run.sh --gpu <N> re
         --episodes 4 --num_envs 4 --keep_failed --robot sg2 --cad_gripper --wrist_calib ... --table_in 29.25 --board --dr2
 """
 import pathlib, sys; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))  # repo root, so `import real2sim...` works
-from real2sim.common.cli import add_preset_args, expand_presets
+from real2sim.common.cli import add_preset_args, apply_real_sim_args, expand_presets
 import argparse
 import copy
 import dataclasses
@@ -86,6 +86,13 @@ parser.add_argument("--cup_gripper_rand", action="store_true", help="Cup-safe gr
                     " EXECUTED full close uniform 1.3-1.5 (recorded stays GRIP_CLOSE['l']); right close fixed. Needs --grip_exec_l.")
 parser.add_argument("--layout", type=str, default="", help="JSON overrides of LayoutConfig, e.g. '{\"cup_x\": [0.36, 0.62]}'"
                     " or a JSON file path (visual10k_wide/README.md, 2026-11-08: wider cup/basket placement). Empty = the real-demo ranges.")
+parser.add_argument("--params", type=str, default="", help="JSON overrides of the program's PARAMS bands, e.g. '{\"PINCH_SIDE_DEG\":"
+                    " {\"dist\": \"choice\", \"options\": [180, 0, 90, 270]}}' (a name must already be in the program's PARAMS;"
+                    " env 0 of each batch keeps the nominal). Empty = the program's own bands.")
+parser.add_argument("--dense", action="store_true", help="Dense annotation inputs (experiments/dense_annotation/README.md): record on"
+                    " every frame the label the program set with api.step() (obs.npz subtask = index into meta subtask_vocab) and"
+                    " the three cameras' poses (cam_head / cam_left_wrist / cam_right_wrist, env frame, ROS axes); meta.json gets"
+                    " each camera's intrinsics. Nothing else changes: the motions and the other arrays are the same without it.")
 AppLauncher.add_app_launcher_args(parser)
 add_preset_args(parser)
 args = parser.parse_args(expand_presets())
@@ -112,6 +119,7 @@ CAMERA_FILES = {"cam_left_wrist": "cam_left_wrist.mp4", "cam_right_wrist": "cam_
 WRIST_KEYS = {"observation.images.rgb.cam_left_wrist": "cam_left_wrist",
               "observation.images.rgb.cam_right_wrist": "cam_right_wrist"}
 ARRAYS = ("state", "action", "obj_pose", "tray_pose", "tcp_pose", "tcp_target", "phase", "tcp_pose_r", "tcp_target_r", "phase_r")
+DENSE_CAMS = {"cam_head": "head_cam", "cam_left_wrist": "left_wrist_cam", "cam_right_wrist": "right_wrist_cam"}   # obs.npz name -> sensor
 # + "arm_clearance" (m, closest left-right arm distance per tick) when --min_arm_clearance > 0
 GRIP_CLOSE = {"l": 1.14, "r": 0.45}   # r 0.45 (2026-11-03): at 0.60 the fingers stopped on the cup at ~0.52 and the drive kept squeezing
                                       # them 4-8 mm INTO the rigid cup (seen through the cup in the videos); 0.50 -> ~2 mm, 0.45 -> <= 0.5 mm,
@@ -145,6 +153,7 @@ def build_config():
     if args.table_in is not None: cfg.scene.table_raise = table_raise_for_inches(args.table_in)
     if args.cad_gripper: cfg.scene.cad_gripper = True
     if args.wrist_calib: cfg.scene.wrist_calib = os.path.abspath(args.wrist_calib)
+    apply_real_sim_args(args, cfg.scene)
     if args.surroundings or args.dr: cfg.scene.surroundings = SurroundingsConfig()
     if args.rand_table or args.dr: cfg.scene.table_rand = TableRandConfig()
     if args.rand_lights or args.dr: cfg.scene.light_rand = LightRandConfig()
@@ -198,6 +207,11 @@ def main():
         sched = CupHandoverPlanner(iks, scene, cfg.grasp, cfg.success, cfg.scene.fps, device, gen_prog, scene.obj, scene.tray, GRIP_CLOSE)
     else:
         src, sha, consts, params = load_program(args.program)
+        if args.params:
+            for k, spec in json.loads(args.params).items():
+                assert k in params, f"--params: {k} is not in the program's PARAMS ({sorted(params)})"
+                params[k] = spec
+            print(f"[COLLECT] PARAMS override: {args.params}", flush=True)
         sched = CapScheduler(iks, scene, cfg.grasp, cfg.success, cfg.scene.fps, device, src, params, consts, gen_prog, args.seed,
                              obj=scene.obj, tray=scene.tray, grip_close=GRIP_CLOSE)
     noises = {s: TagNoise(iks[s].active, cfg.scene.fps, device, gen_noise, tags=tuple(args.noise_tags.split(",")), scale=args.noise_scale)
@@ -256,6 +270,13 @@ def main():
         clear = ArmClearance(scene)
         extra = extra + ("arm_clearance",)
         print(f"[ARMS] surface points per body: {clear.summary}; dropped (> {MAX_BODY_RADIUS} m from the body): {clear.dropped}", flush=True)
+    cam_poses, subtask_vocab = None, [""]
+    if args.dense:
+        assert not args.planner, "--dense needs a CaP --program (the planner has no api.step() labels)"
+        from real2sim.common.camera_poses import CameraPoses
+        cam_poses = CameraPoses(scene, DENSE_CAMS)
+        extra = extra + ("subtask",) + tuple(cam_poses.cams)
+        print(f"[COLLECT] dense: cameras {({k: c['body'] for k, c in cam_poses.cams.items()})}", flush=True)
     rec = EpisodeRecorder(n, cameras, cfg.scene.fps, arrays=ARRAYS + extra)
     print(f"[COLLECT] {n} envs, handover {'MOTION PLANNER cup_planner.py' if args.planner else 'program ' + os.path.basename(args.program)} sha {sha}, params {sorted(params)},"
           f" noise_scale {args.noise_scale}, hollow cup {not args.solid_cup}", flush=True)
@@ -284,6 +305,8 @@ def main():
                         offsets[:, gs.grip_ids] = g_off[:, gs.grip_ids]   # the episode starts at its open value
                     exec_l = EXEC_L[0] + (EXEC_L[1] - EXEC_L[0]) * torch.rand(n, device=device, generator=gen_exec_l)
             (cup_pos, cup_quat), (tray_pos, tray_quat) = scene.reset(cup_xy_yaw, tray_xy_yaw, gen, joint_offsets=offsets)
+            if cam_poses is not None:
+                cam_poses.refresh()                   # the camera randomizer moves the mounts at reset
             if n_batches == 1:
                 for _ in range(3 * cfg.scene.settle_ticks):
                     scene.step()
@@ -342,6 +365,13 @@ def main():
                         for i in closer.nonzero().squeeze(-1).tolist():
                             clr_at[i] = (scene.robot.body_names[int(bl[i])], scene.robot.body_names[int(br[i])], str(tl[i]), str(tr[i]), tick)
                         clr_min = torch.where(closer, dcl, clr_min)
+                if args.dense:
+                    labels = sched.subtasks()
+                    for lab in labels:
+                        if lab not in subtask_vocab:
+                            subtask_vocab.append(lab)
+                    arrays["subtask"] = torch.tensor([subtask_vocab.index(lab) for lab in labels], device=device)
+                    arrays.update(cam_poses.poses())      # the poses this frame's images are rendered from
                 ids = active.nonzero().squeeze(-1).tolist()
                 arrays = {k: v[ids].cpu().numpy() for k, v in arrays.items()}
                 wrist = scene.wrist_images()
@@ -409,6 +439,10 @@ def main():
                                         "exec_close_l": round(float(exec_l[i]), 4)}
             if args.split_rng:
                 meta["pair_key"] = [args.seed, n_batches, i]
+            if args.dense:
+                meta["subtask_vocab"] = list(subtask_vocab)
+                meta["cameras"] = {k: {**cam_poses.intrinsics(k, i), "rot90": 0 if k == "cam_head" else int(cfg.scene.wrist_rot90),
+                                       "file": k.replace("cam_head", "cam_left_head") + ".mp4"} for k in cam_poses.cams}
             if noises:
                 meta["noise"] = {s: nz.info(i) for s, nz in noises.items()}
             rec.save(i, os.path.join(out_dir, f"episode_{ep_id:04d}"), meta)

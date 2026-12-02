@@ -1,0 +1,2 @@
+#!/bin/bash
+exec /kit/_client.sh submit_trial "$@"

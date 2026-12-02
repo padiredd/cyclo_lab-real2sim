@@ -4,6 +4,8 @@ On 2026-11-11 the code in `data_collection/` and `scripts/scripts/` (named `scri
 into `real2sim/` and was cleaned up. Removed files are kept in git: `git show pre-cleanup-2026-11-11:<path at that tag>`
 (tag = the layout right after the move, before the cleanup; the commit before it, `bca40b0`, has the original layout).
 
+2026-12-02: `data_local/scratch_claude/sol62/` (Sol / one-arm throw code) -> `real2sim/tasks/toy_throw/sol62/`.
+
 ## Summary
 
 | old | now |

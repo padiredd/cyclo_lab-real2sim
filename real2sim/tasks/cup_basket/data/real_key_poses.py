@@ -11,7 +11,7 @@ Usage (inside the container, from the repo root):
         --episodes data_local/real_demos/pick-cup-and-place-on-basket/0/joint_states.npz ... --robot sg2 --cad_gripper --table_in 29.25 --board
 """
 import pathlib, sys; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[4]))  # repo root, so `import real2sim...` works
-from real2sim.common.cli import add_preset_args, expand_presets
+from real2sim.common.cli import add_preset_args, apply_real_sim_args, expand_presets
 import argparse
 import json
 import os
@@ -58,6 +58,7 @@ def main():
     sc = SceneConfig(robot=args.robot, cad_gripper=args.cad_gripper, table_raise=table_raise_for_inches(args.table_in),
                      wrist_calib=os.path.abspath(args.wrist_calib) if args.wrist_calib else None,
                      board=BoardConfig() if args.board else None)
+    apply_real_sim_args(args, sc)
     device = "cuda:0"
     def no_self_collision(env_cfg):
         # the two hands overlap at the handover (the cup is between them in the real episode): read the pose kinematically

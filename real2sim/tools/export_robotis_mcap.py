@@ -135,6 +135,16 @@ def write_video(src, dst, n_frames):
 
 def sim_layout(meta):
     """Object placement for episode_info.json: pick-cube (cube) or cup_basket (cup + basket, cup_basket/collect_cup_basket.py)."""
+    if meta.get("task") == "cup_drawer":                 # cup_drawer/run_cupdrawer.py --record (env frame = robot base)
+        return {"cup_xy": meta["cup_xy"], "drawer_unit_xy": meta["unit_xy"], "drawer_unit_yaw_deg": meta["unit_yaw_deg"],
+                "middle_drawer_start_open_m": meta["middle_drawer_start_open_m"], "table_top_z": meta["table_top_z"],
+                "beads_in_cup_end": meta.get("beads_in"), "cup_lift_end_m": meta.get("cup_lift")}
+    if meta.get("task") == "toy_throw":                  # toy_throw/collect_throw.py --record (env frame = robot base)
+        return {k: meta[k] for k in ("group", "toy_xy", "toy_yaw_deg", "basket_xy", "basket_yaw_deg", "basket_dist_m",
+                                     "swing_speed_mps", "azimuth_deg", "throw_angle_deg", "hand_pitch_deg",
+                                     "release_point", "open_ticks", "table_top_z", "toy_cross_xy", "toy_rest_xyz",
+                                     "grip_close_cmd", "grip_open_cmd", "object", "plan", "in_basket", "right_park",
+                                     "right_park_q", "park_move", "right_park_via_q") if k in meta}
     if "cube_settled_pos" in meta:
         return {"cube_xy": meta["cube_settled_pos"][:2], "cube_yaw_deg": meta["cube_init_xy_yaw"][2]}
     if "bottle_init_xy_yaw" in meta:                     # bottle_cap/collect_side_open.py, collect_top_open.py

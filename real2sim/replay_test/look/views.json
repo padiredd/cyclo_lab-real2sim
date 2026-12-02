@@ -1,0 +1,231 @@
+{
+ "params": "data_local/replay_test/look/scene_base_opaque.json",
+ "poses": {
+  "rod_pick": "data_local/replay_test/rod_fit/look_v1/rod_alignment.json",
+  "block_pick": "data_local/replay_test/object_fit/look_v1_block/object_poses.json",
+  "cup_basket": "data_local/replay_test/params/cup_poses_look_v1_image.json"
+ },
+ "episodes": {
+  "rod_pick": "data_local/replay_test/rod_pick",
+  "block_pick": "data_local/replay_test/block_pick",
+  "cup_basket": "data_local/replay_test/cup_basket"
+ },
+ "views": [
+  {
+   "id": "rod00a",
+   "task": "rod_pick",
+   "ep": 0,
+   "frac": 0.0
+  },
+  {
+   "id": "rod00b",
+   "task": "rod_pick",
+   "ep": 0,
+   "frac": 0.55
+  },
+  {
+   "id": "rod00c",
+   "task": "rod_pick",
+   "ep": 0,
+   "frac": 1.0
+  },
+  {
+   "id": "rod05a",
+   "task": "rod_pick",
+   "ep": 5,
+   "frac": 0.0
+  },
+  {
+   "id": "rod05b",
+   "task": "rod_pick",
+   "ep": 5,
+   "frac": 0.55
+  },
+  {
+   "id": "rod05c",
+   "task": "rod_pick",
+   "ep": 5,
+   "frac": 1.0
+  },
+  {
+   "id": "rod12a",
+   "task": "rod_pick",
+   "ep": 12,
+   "frac": 0.0
+  },
+  {
+   "id": "rod12b",
+   "task": "rod_pick",
+   "ep": 12,
+   "frac": 0.55
+  },
+  {
+   "id": "rod12c",
+   "task": "rod_pick",
+   "ep": 12,
+   "frac": 1.0
+  },
+  {
+   "id": "rod20a",
+   "task": "rod_pick",
+   "ep": 20,
+   "frac": 0.0
+  },
+  {
+   "id": "rod20b",
+   "task": "rod_pick",
+   "ep": 20,
+   "frac": 0.55
+  },
+  {
+   "id": "rod20c",
+   "task": "rod_pick",
+   "ep": 20,
+   "frac": 1.0
+  },
+  {
+   "id": "block00a",
+   "task": "block_pick",
+   "ep": 0,
+   "frac": 0.0
+  },
+  {
+   "id": "block00b",
+   "task": "block_pick",
+   "ep": 0,
+   "frac": 0.55
+  },
+  {
+   "id": "block00c",
+   "task": "block_pick",
+   "ep": 0,
+   "frac": 1.0
+  },
+  {
+   "id": "block04a",
+   "task": "block_pick",
+   "ep": 4,
+   "frac": 0.0
+  },
+  {
+   "id": "block04b",
+   "task": "block_pick",
+   "ep": 4,
+   "frac": 0.55
+  },
+  {
+   "id": "block04c",
+   "task": "block_pick",
+   "ep": 4,
+   "frac": 1.0
+  },
+  {
+   "id": "block09a",
+   "task": "block_pick",
+   "ep": 9,
+   "frac": 0.0
+  },
+  {
+   "id": "block09b",
+   "task": "block_pick",
+   "ep": 9,
+   "frac": 0.55
+  },
+  {
+   "id": "block09c",
+   "task": "block_pick",
+   "ep": 9,
+   "frac": 1.0
+  },
+  {
+   "id": "block13a",
+   "task": "block_pick",
+   "ep": 13,
+   "frac": 0.0
+  },
+  {
+   "id": "block13b",
+   "task": "block_pick",
+   "ep": 13,
+   "frac": 0.55
+  },
+  {
+   "id": "block13c",
+   "task": "block_pick",
+   "ep": 13,
+   "frac": 1.0
+  },
+  {
+   "id": "cup00a",
+   "task": "cup_basket",
+   "ep": 0,
+   "frac": 0.0
+  },
+  {
+   "id": "cup00b",
+   "task": "cup_basket",
+   "ep": 0,
+   "frac": 0.55
+  },
+  {
+   "id": "cup00c",
+   "task": "cup_basket",
+   "ep": 0,
+   "frac": 1.0
+  },
+  {
+   "id": "cup05a",
+   "task": "cup_basket",
+   "ep": 5,
+   "frac": 0.0
+  },
+  {
+   "id": "cup05b",
+   "task": "cup_basket",
+   "ep": 5,
+   "frac": 0.55
+  },
+  {
+   "id": "cup05c",
+   "task": "cup_basket",
+   "ep": 5,
+   "frac": 1.0
+  },
+  {
+   "id": "cup10a",
+   "task": "cup_basket",
+   "ep": 10,
+   "frac": 0.0
+  },
+  {
+   "id": "cup10b",
+   "task": "cup_basket",
+   "ep": 10,
+   "frac": 0.55
+  },
+  {
+   "id": "cup10c",
+   "task": "cup_basket",
+   "ep": 10,
+   "frac": 1.0
+  },
+  {
+   "id": "cup16a",
+   "task": "cup_basket",
+   "ep": 16,
+   "frac": 0.0
+  },
+  {
+   "id": "cup16b",
+   "task": "cup_basket",
+   "ep": 16,
+   "frac": 0.55
+  },
+  {
+   "id": "cup16c",
+   "task": "cup_basket",
+   "ep": 16,
+   "frac": 1.0
+  }
+ ]
+}

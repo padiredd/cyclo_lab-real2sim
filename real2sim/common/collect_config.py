@@ -15,6 +15,14 @@ class CubeConfig:
     friction: float = 1.5             # high and "max"-combined so the gripper's material does not average it down.
     color: tuple = (0.352, 0.578, 0.0)  # lime foam green, sRGB #A0C800 (user, 2026-10-28) converted to linear RGB
     spawn_z: float = 0.755            # m; dropped from just above the table and settles during the reset.
+    compliance: tuple | None = None   # (stiffness N/m, damping N s/m): PhysX compliant contact, so the gripper sinks into
+                                      # the block like into the real foam (FOAM_BLOCK, --foam_block); None = rigid
+
+
+# The real lime foam block: with the sim gripper's 30 N m a 10000 N/m contact makes the sim gripper stop where the real
+# one does in the replayed real grasps (0.78-0.83; a rigid block stops it at 0.68) and every grasp still lifts the block
+# (replay_test/README.md, block30_k* sweeps).
+FOAM_BLOCK = (10000.0, 50.0)
 
 
 @dataclass
@@ -110,6 +118,9 @@ class BoardConfig:
     # flat to |y| 0.965, rounded edge down to z ~0.66 at |y| 1.005, where the skirt hangs straight down.
     patch_profile: tuple = ((0.915, 0.7255), (0.965, 0.7235), (0.975, 0.7160), (0.982, 0.7030), (0.988, 0.6850),
                             (0.995, 0.6680), (1.005, 0.6570))
+    center_y: float = 0.0              # m, the board's centre along y (the real board spans the real table's width,
+                                       # which is not centred on the robot: common/real_table.py)
+    tapes: bool = True                 # the visual-only tape cuboids; off when the real look paints the tape instead
 
 
 @dataclass
@@ -233,6 +244,18 @@ class SceneConfig:
     rev1_pads: bool = False        # RH-P12-RN(A) Rev 1 fingertip pads on the fingers (--rev1_pads, real_gripper/)
     cad_gripper: bool = False      # SG2 only: ROBOTIS's RH-P12-RN CAD as the gripper visuals (real_gripper/cad/)
     table_raise: float = 0.0       # m the table, board and block go up (--table_29in: TABLE_29IN_RAISE)
+    head_calib: str | None = None  # json {offset_pos, offset_rot}: real ZED lens + mount fitted to the real head frames
+                                   # (assets/real_gripper/head_calib/head.json, --head_calib); None = the USD's camera
+    real_dynamics: object = None   # common.env.RealDynamics(): real command delays, gripper speed, physics rate
+                                   # (--real_dynamics, replay_test/README.md); None = the env as before
+    light_scale: float = 1.0       # all light intensities x this (--light_scale; 0.7 matched the real images' brightness
+                                   # in all cameras and tasks, replay_test/README.md)
+    real_look: str | None = None   # look json fitted to the real frames (--real_look; common/real_look.py,
+                                   # replay_test/look/README.md): ceiling panels, table / object / robot materials,
+                                   # real lens and camera mounts, the lab around the table, and each camera's lens
+                                   # distortion + colour response on the images. Replaces light_scale. None = off
+    cup_usd: str | None = None     # cup_basket scenes: this cup file (data_local/can_tray_assets) instead of the scene's
+                                   # default; --thin_cup = REAL_CUP_USD (1.5 -> 3 mm collider wall instead of 12 mm)
 
 
 # The sim table top (where objects rest) is at 0.7256 m; the real table is 29 in = 0.7366 m (user, 2026-10-29).

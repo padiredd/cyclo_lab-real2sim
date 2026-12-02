@@ -17,6 +17,11 @@ real2sim/
     bottle_cap/     bimanual: left holds a bottle, right unscrews and lifts the cap
     can_tray/       left arm puts a can or cup upright into a tray
     rod_pick/       the original blue-cylinder pick: real-demo replay, policy rollouts, noise-space RL (DSRL)
+    cup_drawer/     code-as-policy whole-arm motion: hold a cup upright while closing a sideways drawer
+    drawer_close/   code-as-policy programs by Claude Opus vs Sonnet on the same drawer task
+    cup_grasp_prompt/  how the wording of the instruction changes the code-as-policy cup grasp
+    toy_throw/      left arm throws a panda plush / yellow block into a basket / bowl (GitHub: branch one-arm-throw)
+  replay_test/    real episodes replayed in the sim, and the look / table / lens fits behind --real_sim
   tools/          command-line tools for any task's data: parallel collection, conversion, merging, training configs, uploads, videos
   infra/          outside the simulator: LeRobot fork, Hugging Face uploads, ASU Sol jobs, GR00T
   experiments/    finished experiments that span tasks (records)
@@ -38,6 +43,18 @@ their contents.
    infra/lerobot-cyclo-fork.patch`, `pip install -e .`).
 3. Data in `data_local/` (not in git): real datasets and policies from Hugging Face, built assets (see `assets/README.md`).
 4. GPUs: on the shared machine use 4 and 5.
+
+## Realistic sim (`--real_sim`)
+
+`--real_sim` (common/cli.py) = the real lab setup (SG2, ROBOTIS CAD gripper, calibrated wrist cameras, 29.25 in table,
+foam board) plus what replaying real episodes measured (replay_test/README.md): the real ZED head lens on its fitted
+mount (assets/real_gripper/head_calib/), real arm / gripper command delays and gripper speed at 120 Hz physics
+(common/env.py RealDynamics, common/delayed_action.py; the replay test also has the real gripper hold,
+common/gripper_lock.py), the soft foam block, the thin-walled cup,
+and the look fitted to the real frames camera by camera (common/real_look.py, look_apply.py, look_post.py,
+real_table.py, camera_poses.py; fitted file assets/real_look/look.json; method replay_test/look/README.md).
+common/policy/deploy_queue.py runs a policy the way the real robot does (--deploy); policy_server.py / remote_policy.py
+evaluate LeRobot policies that do not load inside the Isaac container.
 
 ## Running things
 
@@ -116,7 +133,8 @@ change: the `obs.npz` arrays should be identical unless the change was meant to 
 - 2026-11-11: the code moved from `data_collection/` + `scripts/scripts/` into `real2sim/` and was cleaned up (shared code
   into `common/`, one launcher, shared tools instead of per-run scripts, dead code removed). [MOVED.md](MOVED.md) maps
   every old path to its current one. Removed files: `git show pre-cleanup-2026-11-11:<old path>`.
-- The GitHub repo `padiredd/cyclo_lab-real2sim` has this layout (synced 2026-11-11, push clone `../cyclo_lab_github`).
+- The GitHub repo `padiredd/cyclo_lab-real2sim` has this layout (push clone `../cyclo_lab_github`; synced 2026-11-11,
+  2026-12-02: realistic sim + all shared code on `main`, the one-arm throw task on the branch `one-arm-throw`).
   The copies on lab225 and ASU Sol still have the old layout until synced (rsync `real2sim/`).
 
 ## Our changes outside `real2sim/`

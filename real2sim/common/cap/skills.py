@@ -181,9 +181,15 @@ class CapAPI:
         self.cmd_pos = None; self.cmd_quat = None; self.cmd_grip = self.grip_open
         self.cmd_q = None                       # (7,) joint targets while a JOINT-space skill drives the arm; None = TCP (IK)
         self.tag = "idle"
+        self.subtask = ""                       # what the program says it is doing now (step(); recorded by --dense collectors)
         self.log = []                           # skill results, for meta.json
         self._closed_once = False
         self._follow = []                       # cube_z - tcp_z history (is_grasped)
+
+    def step(self, text):
+        """Label what the program does from now on (until the next step()), in the program's own words. Not a skill: it
+        takes no tick and moves nothing. A --dense collector records the active label on every frame."""
+        self.subtask = str(text)
 
     # ---------------------------------------------------------------- perception (env frame)
     def cube(self):
@@ -587,6 +593,11 @@ class BiAPI:
     def __init__(self, l: CapAPI, r: CapAPI):
         self.l, self.r = l, r
         self.arms = {"l": l, "r": r}
+        self.subtask = ""
+
+    def step(self, text):
+        """Label what the two-arm program does from now on (see CapAPI.step)."""
+        self.subtask = str(text)
 
     def cup(self):
         return self.l.obj()

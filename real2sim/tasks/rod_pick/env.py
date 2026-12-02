@@ -40,13 +40,51 @@ class TrainRandomization:
 
 def make_env(num_envs, device, wrist_rot90=1, wrist_yaw_deg=0.0, gripper_armature=0.01, gripper_max=1.10,
              variation=SceneVariation(), randomization=None, task="Cyclo-Reach-FFW-BG2-v0", img_hw=(424, 240),
-             joint_pos=None, env_spacing=10.0):
-    """Batched rod-pick env (see build_env_cfg for the shared config and PickEnv for the episode logic)."""
+             joint_pos=None, env_spacing=10.0, real_dynamics=None, table_raise=0.0, board=False, rod_radius=None,
+             real_robot=False, real_look=None):
+    """Batched rod-pick env (see build_env_cfg for the shared config and PickEnv for the episode logic).
+    real_dynamics / table_raise / board / rod_radius: the replay-test scene (eval_batched.py --real_sim: real command
+    delays and gripper, the 29.25 in table, the far-edge board, the 7.5 cm rod); defaults = the scene as before.
+    real_robot: the real robot's model, FFW_SG2 with the ROBOTIS CAD gripper and the calibrated wrist cameras (as in
+    the replay test) instead of BG2. real_look: look json fitted to the real frames (common/real_look.py)."""
+    calib = None
+    if real_robot:
+        import json
+        from real2sim.common.real_look import REPO
+        calib = {f"{s}_wrist_cam": json.load(open(REPO / "real2sim/assets/real_gripper/wrist_calib" / f"{s}.json"))
+                 for s in ("left", "right")}
     env_cfg = build_env_cfg(num_envs, device, wrist_rot90=wrist_rot90, wrist_yaw_deg=wrist_yaw_deg,
                             gripper_armature=gripper_armature, variation=variation, task=task, img_hw=img_hw,
-                            joint_pos=joint_pos, env_spacing=env_spacing)
+                            joint_pos=joint_pos, env_spacing=env_spacing, real_dynamics=real_dynamics, wrist_calib=calib)
+    if real_robot:
+        from real2sim.common.collect_config import SceneConfig
+        from real2sim.common.scene import use_sg2
+        use_sg2(env_cfg, SceneConfig(robot="sg2", cad_gripper=True, gripper_armature=gripper_armature))
+    if table_raise or board:
+        from real2sim.common.collect_config import BoardConfig
+        from real2sim.common.scene import raise_table_and_board
+        raise_table_and_board(env_cfg, table_raise, BoardConfig() if board else None)
+    if real_look:     # the measured real table and board from the look file (physics; the look draws the table top)
+        from real2sim.common.real_table import apply_real_table, load_spec
+        table_spec = load_spec(real_look)
+        if table_spec:
+            apply_real_table(env_cfg, table_spec)
+    if rod_radius is not None:
+        rod = env_cfg.scene.rod
+        env_cfg.scene.rod = rod.replace(spawn=rod.spawn.replace(radius=rod_radius))
+    if table_raise or rod_radius is not None:   # spawn the rod resting on the table (0.770 is inside a raised one)
+        import math
+        from real2sim.common.collect_config import SCANNED_TABLE_TOP
+        rod = env_cfg.scene.rod
+        x, y, _ = rod.init_state.pos
+        z = SCANNED_TABLE_TOP + table_raise + rod.spawn.radius * math.cos(math.pi / 32) + 0.0005
+        env_cfg.scene.rod = rod.replace(init_state=rod.init_state.replace(pos=(x, y, z)))
     env = gym.make(task, cfg=env_cfg)
-    return PickEnv(env, env_cfg, wrist_rot90, gripper_max, variation, randomization)
+    penv = PickEnv(env, env_cfg, wrist_rot90, gripper_max, variation, randomization)
+    if real_look:
+        from real2sim.common.real_look import RealLook
+        penv.real_look = RealLook(penv.unwrapped.scene.env_prim_paths, real_look, penv.device)
+    return penv
 
 def _find_shader(stage, root):
     """The UsdPreviewSurface shader prim Isaac Lab spawned for the asset at root (the one with inputs:diffuseColor):
@@ -75,6 +113,7 @@ class PickEnv:
         self.term_joint_ids = {n: am.get_term(n)._joint_ids for n in self.terms}
         self.rod_rot0 = tuple(env_cfg.scene.rod.init_state.rot)
         self.wrist_rot90, self.gripper_max, self.variation = wrist_rot90, gripper_max, variation
+        self.real_look = None    # set by make_env(real_look=...): per-camera distortion + colour response on the images
         self.settle_steps, self.max_steps = settle_steps, max_steps
         n, dev = self.num_envs, self.device
         self.settle = torch.zeros(n, dtype=torch.long, device=dev)  # hold steps left before the episode starts
@@ -125,6 +164,11 @@ class PickEnv:
         r.write_joint_state_to_sim(q, torch.zeros_like(q), env_ids=env_ids)
         r.set_joint_position_target(q, env_ids=env_ids)
         self.hold_targets[env_ids] = q
+        am = self.unwrapped.action_manager    # delayed actions (real_dynamics): drop this env's queued old targets
+        for name in am.active_terms:
+            term = am.get_term(name)
+            if hasattr(term, "flush"):
+                term.flush(env_ids)
         pose = torch.zeros(len(env_ids), 7, device=self.device)
         pose[:, :3] = rod_poses[:, :3] + self.unwrapped.scene.env_origins[env_ids]
         pose[:, 3:] = torch.tensor([rod_rot_with_yaw(self.rod_rot0, float(y)) for y in rod_poses[:, 3]],
@@ -177,8 +221,11 @@ class PickEnv:
     # ------------------------------------------------------------------ observation
     def wrist_rgb(self):
         """List (config camera order) of (N, H, W, 3) uint8 wrist images, rotated like the real wrist videos."""
-        return [torch.rot90(self.unwrapped.scene[cam["name"]].data.output["rgb"][..., :3], k=self.wrist_rot90, dims=(1, 2))
-                for cam in WRIST_CAMERAS.values()]
+        out = [torch.rot90(self.unwrapped.scene[cam["name"]].data.output["rgb"][..., :3], k=self.wrist_rot90, dims=(1, 2))
+               for cam in WRIST_CAMERAS.values()]
+        if self.real_look is not None:
+            out = [self.real_look.image(cam["name"], img) for cam, img in zip(WRIST_CAMERAS.values(), out)]
+        return out
 
     def batch(self, sampler, env_ids):
         state = sampler.normalize_state(self.robot.data.joint_pos[env_ids][:, self.state_ids])

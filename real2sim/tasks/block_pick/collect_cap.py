@@ -12,7 +12,7 @@ Usage (inside the container, from the repo root; or real2sim/run.sh --gpu <N> re
                   the blocks exactly as collect.py does (pairwise comparison, cap/compare_parity.py).
 """
 import pathlib, sys; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))  # repo root, so `import real2sim...` works
-from real2sim.common.cli import add_preset_args, expand_presets
+from real2sim.common.cli import add_preset_args, apply_real_sim_args, expand_presets
 import argparse
 import copy
 import dataclasses
@@ -121,6 +121,7 @@ def build_config():
     if args.table_in is not None: cfg.scene.table_raise = table_raise_for_inches(args.table_in)
     if args.cad_gripper: cfg.scene.cad_gripper = True
     if args.wrist_calib: cfg.scene.wrist_calib = os.path.abspath(args.wrist_calib)
+    apply_real_sim_args(args, cfg.scene, cfg.cube)
     if args.area: cfg.sampling.area = tuple(args.area)
     if args.max_shoulder_dist is not None: cfg.sampling.max_shoulder_dist = args.max_shoulder_dist
     if args.ring: cfg.sampling.ring = tuple(args.ring)

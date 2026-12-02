@@ -22,10 +22,11 @@ Sizes are estimates from the ROBOTIS stroke change and the user's photo; measure
 Run (host python, no dependencies), then use with collect.py / rollout_policy.py --rev1_pads [--robot sg2]:
     python3 real2sim/assets/real_gripper/make_pad_layer.py
 """
+import math
 import os
 
 HERE = os.path.dirname(os.path.realpath(__file__))
-FFW = "../../source/cyclo_lab/data/robots/FFW"   # relative to HERE
+FFW = "../../../source/cyclo_lab/data/robots/FFW"   # relative to HERE (real2sim/assets/real_gripper)
 
 INNER_FACE = 0.0039   # m, |y| of the Rev 0 tip's inner face in the finger link frame
 EMBED = 0.0029        # m, how far the plate reaches back into the finger (hidden; keeps the box one solid piece)
@@ -87,13 +88,22 @@ def pads(robot):
             f'    def Scope "Rev1PadLooks"\n    {{\n' + material("Silver", SILVER) + material("Dark", DARK) + "    }\n}\n")
 
 
-def rigid_mimic(robot):
-    """Joints 2-4 of each gripper follow joint1 rigidly (the env's FFW_BG2_rigid_mimic.usda does this for BG2)."""
+# The real gripper closes to 1.135 rad (joint1 in the real recordings; the ROBOTIS URDF and FFW_SG2.usd stop it at 1.10,
+# which left the sim's rim pinch on the cup sitting on the joint stop: replay_test, 2026-11-17). 2026-11-18: the SG2
+# layer moves the closing limit of finger joints 1-4 (all follow joint1 1:1) to this value. None = the USD's 1.10.
+SG2_GRIPPER_UPPER_RAD = 1.135
+
+
+def rigid_mimic(robot, upper_rad=None):
+    """Joints 2-4 of each gripper follow joint1 rigidly (the env's FFW_BG2_rigid_mimic.usda does this for BG2);
+    upper_rad: closing limit of finger joints 1-4 (USD limits are in degrees)."""
     art = ROBOTS[robot][0]
+    lim = "" if upper_rad is None else f"                float physics:upperLimit = {math.degrees(upper_rad):.4f}\n"
     joints = "".join(f'            over "gripper_{side}_joint{j}"\n            {{\n'
-                     f"                float physxMimicJoint:rotX:dampingRatio = 0\n"
-                     f"                float physxMimicJoint:rotX:naturalFrequency = 0\n            }}\n"
-                     for side in "lr" for j in (2, 3, 4))
+                     + ("" if j == 1 else f"                float physxMimicJoint:rotX:dampingRatio = 0\n"
+                                          f"                float physxMimicJoint:rotX:naturalFrequency = 0\n")
+                     + lim + "            }\n"
+                     for side in "lr" for j in ((1, 2, 3, 4) if upper_rad is not None else (2, 3, 4)))
     return f'over "Root"\n{{\n    over "{art}"\n    {{\n        over "joints"\n        {{\n{joints}        }}\n    }}\n}}\n'
 
 
@@ -108,8 +118,9 @@ def write(name, sublayer, note, body):
 def main():
     note = "RH-P12-RN(A) Rev 1 fingertip pads on the Rev 0 finger meshes."
     write("FFW_BG2_rev1_pads.usda", f"{FFW}/FFW_BG2_rigid_mimic.usda", note, pads("bg2"))
-    write("FFW_SG2_rigid_mimic.usda", f"{FFW}/FFW_SG2.usd", "rigid gripper mimic joints, as FFW_BG2_rigid_mimic.usda.",
-          rigid_mimic("sg2"))
+    write("FFW_SG2_rigid_mimic.usda", f"{FFW}/FFW_SG2.usd", "rigid gripper mimic joints, as FFW_BG2_rigid_mimic.usda; "
+          f"finger joints 1-4 close to {SG2_GRIPPER_UPPER_RAD} rad (the real gripper).",
+          rigid_mimic("sg2", SG2_GRIPPER_UPPER_RAD))
     write("FFW_SG2_rev1_pads.usda", "./FFW_SG2_rigid_mimic.usda", note, pads("sg2"))
 
 

@@ -57,6 +57,7 @@ Sim closed loop (eval/README.md): dp-cupbasket-cap1k placed the cup on 33/100 la
 | `experiments/cup1k_dp`, `experiments/cup2k_dp` | DPs on the first 1,011 and on all 2,012 CaP demos |
 | `experiments/collect2k_v6` | 2k demos with program v6 + DPs (incl. co-training with the real demos) |
 | `experiments/ablation_vp` | visual vs physical randomization ablation (none / visual / physical / both, 2k each) |
+| `experiments/physical_dz05` | physical randomization again with the table height narrowed from +-2 cm to +-0.5 cm (2k demos + DP, 2026-11-16) |
 | `experiments/visual10k_wide`, `experiments/visual_wide_train` | visual DR with wider placement (~6.6k demos) and the 500 / 8k DPs |
 | `experiments/front_view` | slide videos with an extra front camera |
 | `real2sim/experiments/real_only_dp` | DP on the real demos only |
